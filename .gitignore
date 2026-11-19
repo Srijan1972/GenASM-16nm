@@ -1,0 +1,83 @@
+# ---- every tool run happens under runs/ -------------------------------------------
+runs/
+
+# ---- logs and tool journals ---------------------------------------------------------
+*.log
+*.logv
+*.log[0-9]*
+*.history
+innovus.cmd*
+genus.cmd*
+tempus.cmd*
+voltus.cmd*
+lec.cmd*
+*.key
+.cadence/
+.cds_pvsui/
+CDS.log*
+cds.lib*
+hdl.var
+
+# ---- simulation ---------------------------------------------------------------------
+xcelium.d/
+INCA_libs/
+*.shm/
+*.trn
+*.dsn
+*.vcd
+*.fsdb
+*.tcf
+*.saif
+waves*/
+csrc/
+simv*
+ucli.key
+novas*
+verdiLog/
+
+# ---- implementation databases and layout (TSMC IP gets merged into these) -----------
+*.enc
+*.enc.dat/
+*.dat/
+*.ddc
+*.svf
+*.mr
+*.pvl
+*.syn
+alib-*/
+fv/
+timingReports/
+*.gds
+*.gds.gz
+*.oas
+*.oas.gz
+*.def
+*.def.gz
+*.spef
+*.spef.gz
+*.sdf
+*.sdf.gz
+*.lvs.v
+*.layspi
+*.svdb/
+
+# ---- PDK material must never be committed (TSMC confidential) -----------------------
+*.lib
+*.db
+*.lef
+*.tlef
+*.encrypt
+
+# ---- datasets: download scripts are committed, data is not --------------------------
+baselines/data/*
+!baselines/data/*.sh
+!baselines/data/README.md
+
+# ---- editors / OS / Python -----------------------------------------------------------
+.vscode/
+*.swp
+*~
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
