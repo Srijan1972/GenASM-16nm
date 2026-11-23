@@ -1,0 +1,563 @@
+if {![info exists ::env(GENASM_ROOT)]} {
+    puts stderr "preflight: GENASM_ROOT is not set: source env/setup.sh first"
+    exit 2
+}
+if {[catch {source [file join $::env(GENASM_ROOT) flow common setup.tcl]} err]} {
+    puts "  FAIL  configuration: $err"
+    puts "preflight: FAIL"
+    exit 1
+}
+
+set PF(fail) 0
+set PF(warn) 0
+
+proc pf_ok {msg}   { puts "  ok    $msg" }
+proc pf_info {msg} { puts "  info  $msg" }
+proc pf_warn {msg} { puts "  warn  $msg"; incr ::PF(warn) }
+proc pf_fail {msg} { puts "  FAIL  $msg"; incr ::PF(fail) }
+proc pf_head {msg} { puts "$msg:" }
+
+proc pf_multiple {value grid} {
+    set n [expr {$value / double($grid)}]
+    return [expr {abs($n - round($n)) < 1e-6}]
+}
+
+array set LEFMACRO {}
+array set LEFPINS {}
+array set LEFSITE {}
+array set LEFLAYER {}
+array set LEFNDR {}
+array set LEFINFO {}
+set LEFLAYER_ORDER {}
+
+proc lef_parse {file} {
+    global LEFMACRO LEFPINS LEFSITE LEFLAYER LEFNDR LEFINFO LEFLAYER_ORDER
+    set fh [open $file r]
+    set state top
+    set cur ""
+    set pin ""
+    while {[gets $fh line] >= 0} {
+        set line [string trim $line]
+        if {$line eq "" || [string index $line 0] eq "#"} continue
+        switch -- $state {
+            top {
+                if {[regexp {^MACRO\s+(\S+)} $line -> cur]} {
+                    set state macro
+                    set LEFMACRO($cur) [dict create file $file size {} site {} class {}]
+                    set LEFPINS($cur) [dict create]
+                } elseif {[regexp {^SITE\s+(\S+)\s*$} $line -> cur]} {
+                    set state site
+                    set LEFSITE($cur) {}
+                } elseif {[regexp {^LAYER\s+(\S+)\s*$} $line -> cur]} {
+                    set state layer
+                    set LEFLAYER($cur) [dict create type {} direction {} pitch {} width {} maxwidth {}]
+                    lappend LEFLAYER_ORDER $cur
+                } elseif {[regexp {^NONDEFAULTRULE\s+(\S+)\s*$} $line -> cur]} {
+                    set state ndr
+                    set LEFNDR($cur) $file
+                } elseif {$line eq "PROPERTYDEFINITIONS"} {
+                    set state propdef
+                } elseif {[regexp {^DATABASE\s+MICRONS\s+([0-9]+)} $line -> v]} {
+                    set LEFINFO(dbu) $v
+                } elseif {[regexp {^MANUFACTURINGGRID\s+([0-9.]+)} $line -> v]} {
+                    set LEFINFO(mfg) $v
+                }
+            }
+            propdef {
+                if {$line eq "END PROPERTYDEFINITIONS"} {
+                    set state top
+                }
+            }
+            site {
+                if {[regexp {^SIZE\s+([0-9.]+)\s+BY\s+([0-9.]+)} $line -> w h]} {
+                    set LEFSITE($cur) [list $w $h]
+                } elseif {$line eq "END $cur"} {
+                    set state top
+                }
+            }
+            layer {
+                if {[regexp {^TYPE\s+(\S+)\s*;} $line -> v]} {
+                    dict set LEFLAYER($cur) type $v
+                } elseif {[regexp {^DIRECTION\s+(\S+)\s*;} $line -> v]} {
+                    dict set LEFLAYER($cur) direction [string tolower $v]
+                } elseif {[regexp {^PITCH\s+([0-9.]+)(\s+[0-9.]+)?\s*;} $line -> v]} {
+                    dict set LEFLAYER($cur) pitch $v
+                } elseif {[regexp {^WIDTH\s+([0-9.]+)\s*;} $line -> v]} {
+                    dict set LEFLAYER($cur) width $v
+                } elseif {[regexp {^MAXWIDTH\s+([0-9.]+)\s*;} $line -> v]} {
+                    dict set LEFLAYER($cur) maxwidth $v
+                } elseif {$line eq "END $cur"} {
+                    set state top
+                }
+            }
+            ndr {
+                if {$line eq "END $cur"} {
+                    set state top
+                }
+            }
+            macro {
+                if {[regexp {^SIZE\s+([0-9.]+)\s+BY\s+([0-9.]+)} $line -> w h]} {
+                    dict set LEFMACRO($cur) size [list $w $h]
+                } elseif {[regexp {^SITE\s+(\S+)} $line -> v]} {
+                    dict set LEFMACRO($cur) site $v
+                } elseif {[regexp {^CLASS\s+([^;]+)} $line -> v]} {
+                    dict set LEFMACRO($cur) class [string trim $v]
+                } elseif {[regexp {^PIN\s+(\S+)} $line -> pin]} {
+                    set state pin
+                    dict set LEFPINS($cur) $pin [dict create use signal direction {} layers {} bbox {}]
+                } elseif {$line eq "END $cur"} {
+                    set state top
+                }
+            }
+            pin {
+                if {[regexp {^USE\s+(\S+)} $line -> v]} {
+                    dict set LEFPINS($cur) $pin use [string tolower $v]
+                } elseif {[regexp {^DIRECTION\s+(\S+)} $line -> v]} {
+                    dict set LEFPINS($cur) $pin direction [string tolower $v]
+                } elseif {[regexp {^LAYER\s+(\S+)} $line -> v]} {
+                    set ls [dict get $LEFPINS($cur) $pin layers]
+                    if {[lsearch -exact $ls $v] < 0} {
+                        dict set LEFPINS($cur) $pin layers [concat $ls [list $v]]
+                    }
+                } elseif {[regexp {^RECT\s+(?:MASK\s+\d+\s+)?(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)\s+(-?[0-9.]+)} $line -> x1 y1 x2 y2]} {
+                    set bb [dict get $LEFPINS($cur) $pin bbox]
+                    if {$bb eq ""} {
+                        set bb [list $x1 $y1 $x2 $y2]
+                    } else {
+                        lassign $bb a b c d
+                        set bb [list [expr {min($a,$x1)}] [expr {min($b,$y1)}] [expr {max($c,$x2)}] [expr {max($d,$y2)}]]
+                    }
+                    dict set LEFPINS($cur) $pin bbox $bb
+                } elseif {$line eq "END $pin"} {
+                    set state macro
+                }
+            }
+        }
+    }
+    close $fh
+}
+
+proc pf_cells {pattern} {
+    return [lsort [array names ::LEFMACRO $pattern]]
+}
+
+proc pf_pg_pins {cell} {
+    set out {}
+    dict for {pin d} $::LEFPINS($cell) {
+        if {[dict get $d use] in {power ground}} {
+            lappend out $pin [dict get $d use]
+        }
+    }
+    return $out
+}
+
+proc pf_pin_sides {cell} {
+    lassign [dict get $::LEFMACRO($cell) size] w h
+    array set n {left 0 right 0 bottom 0 top 0}
+    set layers {}
+    dict for {pin d} $::LEFPINS($cell) {
+        if {[dict get $d use] in {power ground}} continue
+        set bb [dict get $d bbox]
+        if {$bb eq ""} continue
+        lassign $bb x1 y1 x2 y2
+        set cx [expr {($x1 + $x2) / 2.0}]
+        set cy [expr {($y1 + $y2) / 2.0}]
+        set best left
+        set dist $cx
+        foreach {side dd} [list right [expr {$w - $cx}] bottom $cy top [expr {$h - $cy}]] {
+            if {$dd < $dist} {
+                set dist $dd
+                set best $side
+            }
+        }
+        incr n($best)
+        foreach l [dict get $d layers] {
+            if {[lsearch -exact $layers $l] < 0} { lappend layers $l }
+        }
+    }
+    return "left $n(left) right $n(right) bottom $n(bottom) top $n(top), layers [lsort $layers]"
+}
+
+puts "preflight: MS=$CFG(ms) DESIGN=$CFG(design) top=$CFG(top) PDK_ROOT=$PDK_ROOT"
+
+pf_head "Files"
+set files {}
+foreach f $PDK(lef_list) { lappend files "LEF" $f }
+foreach k $CFG(gds_merge) { lappend files "GDS $k" $PDK($k) }
+foreach k {qrc_worst qrc_best qrc_layer_map gds_map} { lappend files $k $PDK($k) }
+set seen_corner {}
+foreach {view corner rc temp kind} $CFG(corners) {
+    if {[lsearch -exact $seen_corner $corner] >= 0} continue
+    lappend seen_corner $corner
+    foreach fmt {lib ccs} {
+        foreach f [pdk_corner_libs $corner $fmt] {
+            if {[lsearch -exact $files $f] < 0} { lappend files "timing $corner" $f }
+        }
+    }
+}
+foreach mode $CFG(modes) {
+    foreach f $CFG(sdc,$mode) { lappend files "SDC $mode" $f }
+}
+lappend files "file list" $CFG(filelist)
+if {$TECH(lab_common_enable)} { lappend files "Lab common settings" $TECH(lab_common_file) }
+set missing 0
+foreach {what f} $files {
+    if {![file readable $f]} {
+        pf_fail "$what not readable: $f"
+        incr missing
+    }
+}
+if {!$missing} { pf_ok "[expr {[llength $files] / 2}] input files readable" }
+
+set rtl_text ""
+if {[catch {set fl [gf_filelist $CFG(filelist)]} err]} {
+    pf_fail "file list: $err"
+} else {
+    pf_ok "file list has [llength [dict get $fl files]] source files"
+    foreach f [dict get $fl files] {
+        set fh [open $f r]
+        append rtl_text [read $fh] "\n"
+        close $fh
+    }
+}
+
+set lef_ok 1
+foreach f $PDK(lef_list) {
+    if {![file readable $f]} {
+        set lef_ok 0
+        continue
+    }
+    if {[catch {lef_parse $f} err]} {
+        pf_fail "cannot parse $f: $err"
+        set lef_ok 0
+    }
+}
+if {!$lef_ok} {
+    puts "preflight: FAIL (LEFs not readable, remaining checks skipped)"
+    exit 1
+}
+pf_ok "parsed [array size LEFMACRO] macros, [array size LEFLAYER] layers, [array size LEFSITE] sites, [array size LEFNDR] non-default rules"
+
+pf_head "Technology"
+if {[info exists LEFINFO(dbu)]} { pf_info "database units per micron: $LEFINFO(dbu)" } else { pf_fail "DATABASE MICRONS not found in the LEFs" }
+if {[info exists LEFINFO(mfg)]} { pf_info "manufacturing grid: $LEFINFO(mfg)" } else { pf_warn "MANUFACTURINGGRID not found in the LEFs" }
+set site_w 0
+set site_h 0
+if {[info exists LEFSITE($TECH(site))] && [llength $LEFSITE($TECH(site))] == 2} {
+    lassign $LEFSITE($TECH(site)) site_w site_h
+    pf_ok "site $TECH(site): $site_w x $site_h"
+} else {
+    pf_fail "site '$TECH(site)' (TECH(site)) not defined; sites in the LEFs: [lsort [array names LEFSITE]]"
+}
+if {[info exists LEFSITE($TECH(filler_site))]} {
+    pf_ok "filler site $TECH(filler_site): $LEFSITE($TECH(filler_site))"
+} else {
+    pf_warn "filler site '$TECH(filler_site)' (TECH(filler_site)) not defined; sites: [lsort [array names LEFSITE]]"
+}
+puts "        routing layers (name direction pitch width maxwidth):"
+foreach l $LEFLAYER_ORDER {
+    set d $LEFLAYER($l)
+    if {[dict get $d type] ne "ROUTING"} continue
+    puts [format "          %-5s %-11s %-8s %-8s %s" $l [dict get $d direction] [dict get $d pitch] [dict get $d width] [dict get $d maxwidth]]
+}
+set need_layers [list $TECH(route_bottom) $TECH(route_top) $TECH(pg_rail_layer)]
+lappend need_layers {*}$TECH(cts_trunk_layers) {*}$TECH(cts_leaf_layers)
+foreach {l w s p o} $TECH(pg_mesh) { lappend need_layers $l }
+foreach l [lsort -unique $need_layers] {
+    if {![info exists LEFLAYER($l)] || [dict get $LEFLAYER($l) type] ne "ROUTING"} {
+        pf_fail "routing layer '$l' used in flow/common/tech.tcl is not a routing layer in the tech LEF"
+    }
+}
+foreach {name num} [list $TECH(route_bottom) $TECH(route_bottom_num) $TECH(route_top) $TECH(route_top_num)] {
+    set routing {}
+    foreach l $LEFLAYER_ORDER {
+        if {[dict get $LEFLAYER($l) type] eq "ROUTING"} { lappend routing $l }
+    }
+    set idx [expr {[lsearch -exact $routing $name] + 1}]
+    if {$idx != $num} {
+        pf_fail "layer $name is routing layer number $idx in the tech LEF, tech.tcl says $num"
+    } else {
+        pf_ok "layer $name is routing layer number $num"
+    }
+}
+set mesh_dirs {}
+foreach {l w s p o} $TECH(pg_mesh) {
+    if {![info exists LEFLAYER($l)]} continue
+    set d $LEFLAYER($l)
+    set minw [dict get $d width]
+    set maxw [dict get $d maxwidth]
+    set dir  [dict get $d direction]
+    lappend mesh_dirs $dir
+    set ok 1
+    if {$minw ne "" && $w < $minw} { pf_fail "PG mesh $l width $w is below the layer width $minw"; set ok 0 }
+    if {$maxw ne "" && $w > $maxw} { pf_fail "PG mesh $l width $w is above MAXWIDTH $maxw"; set ok 0 }
+    if {[info exists LEFINFO(mfg)]} {
+        foreach {what v} [list width $w spacing $s pitch $p offset $o] {
+            if {![pf_multiple $v $LEFINFO(mfg)]} { pf_fail "PG mesh $l $what $v is off the manufacturing grid"; set ok 0 }
+        }
+    }
+    if {$p < 2 * ($w + $s)} { pf_fail "PG mesh $l set-to-set distance $p is too small for width $w spacing $s"; set ok 0 }
+    if {$ok} { pf_ok "PG mesh $l ($dir): width $w spacing $s pitch $p offset $o" }
+}
+if {[llength $mesh_dirs] && [lindex $mesh_dirs 0] ne "vertical"} {
+    pf_fail "the first PG mesh layer must be vertical: a horizontal stripe layer under the first vertical one lies over whole rails of the other net and blocks every via stack to them"
+}
+set prev horizontal
+foreach d $mesh_dirs {
+    if {$d eq $prev} {
+        pf_fail "PG mesh layers must alternate direction, lowest first (TECH(pg_mesh) directions: $mesh_dirs)"
+        break
+    }
+    set prev $d
+}
+if {[llength $mesh_dirs] && [lsearch -exact $mesh_dirs horizontal] < 0} {
+    pf_warn "no PG mesh layer is horizontal: the mesh is stripes in one direction only"
+}
+foreach r [list $TECH(cts_trunk_rule) $TECH(cts_leaf_rule)] {
+    if {[info exists LEFNDR($r)]} {
+        pf_ok "non-default rule $r ([file tail $LEFNDR($r)])"
+    } else {
+        pf_fail "non-default rule '$r' not found; rules in the LEFs: [lsort [array names LEFNDR]]"
+    }
+}
+
+pf_head "Library cells"
+set single {}
+foreach {attr cells} $TECH(endcap) {
+    foreach c $cells { lappend single "endcap $attr" $c }
+}
+lappend single "well tap" $TECH(tap_cell)
+foreach c $TECH(cts_inverters) { lappend single "CTS inverter" $c }
+foreach c $TECH(preflight_required_cells) { lappend single "instantiated in RTL" $c }
+set bad 0
+foreach {what c} $single {
+    if {![info exists LEFMACRO($c)]} {
+        pf_fail "$what cell '$c' not in the LEFs"
+        incr bad
+    } elseif {[string match "endcap*" $what] || $what eq "well tap"} {
+        set s [dict get $LEFMACRO($c) site]
+        if {$s ne "" && $s ne $TECH(site)} {
+            pf_warn "$what cell $c uses site '$s', the floorplan uses '$TECH(site)'"
+        }
+    }
+}
+if {!$bad} { pf_ok "[expr {[llength $single] / 2}] named cells found (endcaps, tap, CTS inverters, RTL-instantiated)" }
+foreach {what key required} {
+    "tie" tie_cells 1
+    "hold-fixing" hold_cells 1
+    "filler/decap" filler_cells 1
+    "LVS excluded" lvs_exclude_cells 1
+    "CTS buffer" cts_buffers 0
+    "clock gate" cts_gates 0
+    "clock logic" cts_logic 0
+    "antenna diode" antenna_cells 0
+} {
+    set total 0
+    foreach pat $TECH($key) {
+        set m [pf_cells $pat]
+        incr total [llength $m]
+        if {[llength $m] == 0} {
+            if {$required} {
+                pf_fail "$what pattern '$pat' matches no cell"
+            } else {
+                pf_info "$what pattern '$pat' matches no cell (optional)"
+            }
+        }
+    }
+    if {$total} { pf_ok "$what cells: $total match TECH($key)" }
+}
+set fsites {}
+foreach pat $TECH(filler_cells) {
+    foreach c [pf_cells $pat] {
+        set s [dict get $LEFMACRO($c) site]
+        if {[lsearch -exact $fsites $s] < 0} { lappend fsites $s }
+    }
+}
+pf_info "filler/decap cells use sites: $fsites"
+set have_diode 0
+foreach pat $TECH(antenna_cells) {
+    if {[llength [pf_cells $pat]]} { set have_diode 1 }
+}
+if {!$have_diode} {
+    pf_info "antenna diode candidates in the LEFs: [concat [pf_cells ANT*] [pf_cells *DIODE*]]"
+}
+foreach pat $PDK(dont_use) {
+    if {[llength [pf_cells $pat]] == 0} {
+        pf_info "dont_use pattern '$pat' matches no cell"
+    }
+}
+
+pf_head "Power and ground pins"
+array set pgmap {}
+foreach {net pins} $TECH(pg_pin_map) {
+    foreach p $pins { set pgmap($p) $net }
+}
+array set stdpg {}
+array set stdpg_cells {}
+set stdlef $PDK(stdcell_lef)
+foreach c [lsort [array names LEFMACRO]] {
+    if {[dict get $LEFMACRO($c) file] ne $stdlef} continue
+    foreach {p use} [pf_pg_pins $c] {
+        set stdpg($p) $use
+        lappend stdpg_cells($p) $c
+    }
+}
+foreach p [lsort [array names stdpg]] {
+    set n [llength $stdpg_cells($p)]
+    set where "$n cells"
+    if {$n <= 40} { set where "$n cells: [lrange $stdpg_cells($p) 0 5]" }
+    if {[info exists pgmap($p)]} {
+        pf_ok "standard-cell $stdpg($p) pin $p -> $pgmap($p) ($where)"
+    } else {
+        pf_fail "standard-cell $stdpg($p) pin '$p' has no entry in TECH(pg_pin_map) ($where)"
+    }
+}
+foreach c $CFG(macro_cells) {
+    if {![info exists LEFMACRO($c)]} {
+        pf_fail "macro cell '$c' (CFG(macro_cells)) not in the LEFs"
+        continue
+    }
+    lassign [dict get $LEFMACRO($c) size] w h
+    pf_info "$c: $w x $h, class [dict get $LEFMACRO($c) class]"
+    pf_info "$c signal pins by nearest edge: [pf_pin_sides $c]"
+    foreach {p use} [pf_pg_pins $c] {
+        set layers [dict get [dict get $LEFPINS($c) $p] layers]
+        if {[info exists pgmap($p)]} {
+            pf_ok "$c $use pin $p (layers $layers) -> $pgmap($p)"
+        } elseif {$CFG(chip)} {
+            pf_warn "$c $use pin '$p' (layers $layers) has no entry in TECH(pg_pin_map): chip-level connection needed (H-8)"
+        } else {
+            pf_fail "$c $use pin '$p' (layers $layers) has no entry in TECH(pg_pin_map)"
+        }
+    }
+}
+foreach p [lsort [array names pgmap]] {
+    set used [info exists stdpg($p)]
+    foreach c $CFG(macro_cells) {
+        if {[info exists LEFPINS($c)] && [dict exists $LEFPINS($c) $p]} { set used 1 }
+    }
+    if {!$used} { pf_info "TECH(pg_pin_map) pin $p exists on no cell of this design (harmless)" }
+}
+
+pf_head "Design"
+foreach path $CFG(preserve_insts) {
+    foreach part [split $path /] {
+        if {![regexp "\\m$part\\M" $rtl_text]} {
+            pf_fail "preserved instance $path: '$part' does not appear in the RTL"
+        }
+    }
+}
+foreach m $CFG(macros) {
+    lassign $m inst cell x y orient
+    foreach part [split $inst /] {
+        if {![regexp "\\m$part\\M" $rtl_text]} {
+            pf_fail "macro instance $inst: '$part' does not appear in the RTL"
+        }
+    }
+    if {![regexp "\\m$cell\\M" $rtl_text]} {
+        pf_fail "macro cell $cell is not instantiated in the RTL"
+    }
+}
+if {[llength $CFG(preserve_insts)] + [llength $CFG(macros)]} {
+    pf_ok "instance names in design_config.tcl checked against the RTL"
+}
+
+if {!$CFG(chip) && $site_w > 0} {
+    pf_head "Floorplan"
+    lassign $CFG(fp_die) die_w die_h
+    lassign $CFG(fp_margin) ml mb mr mt
+    set core_w [expr {$die_w - $ml - $mr}]
+    set core_h [expr {$die_h - $mb - $mt}]
+    set ok 1
+    foreach {what v grid} [list "left margin" $ml $site_w "right margin" $mr $site_w "core width" $core_w $site_w \
+                                "bottom margin" $mb $site_h "top margin" $mt $site_h "core height" $core_h $site_h] {
+        if {![pf_multiple $v $grid]} {
+            pf_fail "$what $v is not a multiple of $grid"
+            set ok 0
+        }
+    }
+    set rows [expr {round($core_h / $site_h)}]
+    if {$ok} { pf_ok "die $die_w x $die_h, core [format %.3f $core_w] x [format %.3f $core_h], $rows rows" }
+    if {$rows % 2 == 0} { pf_warn "even number of rows ($rows): check the top-row boundary cell type" }
+    set boxes {}
+    set halo $CFG(macro_halo)
+    set macro_area 0.0
+    foreach m $CFG(macros) {
+        lassign $m inst cell x y orient
+        if {![info exists LEFMACRO($cell)]} continue
+        lassign [dict get $LEFMACRO($cell) size] w h
+        if {[string tolower $orient] ni {r0 r180 mx my}} {
+            pf_fail "$inst: orientation $orient rotates the macro; FinFET macros allow r0, r180, mx, my"
+        }
+        set x2 [expr {$x + $w}]
+        set y2 [expr {$y + $h}]
+        set mok 1
+        if {$x - $halo < $ml - 1e-6 || $y - $halo < $mb - 1e-6 ||
+            $x2 + $halo > $die_w - $mr + 1e-6 || $y2 + $halo > $die_h - $mt + 1e-6} {
+            pf_fail "$inst ($w x $h at $x $y) plus its $halo halo does not fit in the core"
+            set mok 0
+        }
+        if {![pf_multiple [expr {$x - $ml}] $site_w]} { pf_fail "$inst: x $x is not on the site grid ($site_w from the core edge)"; set mok 0 }
+        if {![pf_multiple [expr {$y - $mb}] $site_h]} { pf_fail "$inst: y $y is not on the row grid ($site_h from the core edge)"; set mok 0 }
+        foreach b $boxes {
+            lassign $b oi ox1 oy1 ox2 oy2
+            if {$x - $halo < $ox2 + $halo && $x2 + $halo > $ox1 - $halo && $y - $halo < $oy2 + $halo && $y2 + $halo > $oy1 - $halo} {
+                pf_fail "$inst overlaps $oi (including halos)"
+                set mok 0
+            }
+        }
+        lappend boxes [list $inst $x $y $x2 $y2]
+        set macro_area [expr {$macro_area + ($w + 2 * $halo) * ($h + 2 * $halo)}]
+        if {$mok} {
+            pf_ok [format "%s at (%s, %s): channels left %.2f right %.2f bottom %.2f top %.2f" $inst $x $y \
+                [expr {$x - $ml}] [expr {$die_w - $mr - $x2}] [expr {$y - $mb}] [expr {$die_h - $mt - $y2}]]
+        }
+    }
+    pf_info [format "core area %.0f um2, macros with halo %.0f um2, left for cells %.0f um2" \
+        [expr {$core_w * $core_h}] $macro_area [expr {$core_w * $core_h - $macro_area}]]
+} elseif {$CFG(chip)} {
+    pf_info "chip-level floorplan checks are added with task H-8"
+}
+
+if {$TECH(lab_common_enable) && [file readable $TECH(lab_common_file)]} {
+    pf_head "TSMC Lab common settings ([file tail $TECH(lab_common_file)])"
+    set fh [open $TECH(lab_common_file) r]
+    set text [read $fh]
+    close $fh
+    set defined {}
+    foreach {m name} [regexp -all -inline -line {^\s*set\s+([A-Za-z_][A-Za-z0-9_:]*)} $text] { lappend defined $name }
+    foreach {m name} [regexp -all -inline {foreach\s+([A-Za-z_][A-Za-z0-9_]*)} $text] { lappend defined $name }
+    set used {}
+    foreach {m name} [regexp -all -inline {\$\{?([A-Za-z_][A-Za-z0-9_:]*)} $text] {
+        if {[lsearch -exact $used $name] < 0} { lappend used $name }
+    }
+    set external {}
+    foreach name $used {
+        if {[lsearch -exact $defined $name] < 0 && ![string match "env*" $name] && ![string match "::*" $name]} {
+            lappend external $name
+        }
+    }
+    set cmds {}
+    foreach line [split $text "\n"] {
+        set line [string trim $line]
+        if {$line eq "" || [string index $line 0] eq "#"} continue
+        set c [lindex [split $line] 0]
+        if {[lsearch -exact $cmds $c] < 0} { lappend cmds $c }
+    }
+    pf_info "commands used: $cmds"
+    if {[llength $external]} {
+        pf_fail "the file reads variables it does not set: $external. Define them before the run, or set PNR_LAB_COMMON=0 and port the settings by hand"
+    } else {
+        pf_ok "the file is self-contained (no external variables)"
+    }
+} elseif {!$TECH(lab_common_enable)} {
+    pf_warn "PNR_LAB_COMMON=0: the TSMC N16 place/route settings are not applied"
+}
+
+puts ""
+if {$PF(fail)} {
+    puts "preflight: FAIL ($PF(fail) failures, $PF(warn) warnings)"
+    exit 1
+}
+puts "preflight: PASS ($PF(warn) warnings)"
+exit 0
