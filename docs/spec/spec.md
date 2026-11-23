@@ -24,7 +24,9 @@ the execution plan; change them if the team disagrees, but write down why.
 | `BASE_W` | 2 | bits per base: **A=2'b00, C=2'b01, G=2'b10, T=2'b11** (matches the bitmask order A,C,G,T in `generatePatternBitmasksACGT`) |
 | `TEXT_MAX`, `PAT_MAX` | TBD (Srijan) | longest text region / pattern one task accepts |
 
-Non-ACGT input (e.g. `N`): TBD (Lixuan checks what the C model does and proposes matching behavior).
+Non-ACGT input (e.g. `N`): proposed (Lixuan): not supported. A base is 2 bits, so the chip cannot
+represent `N`; the host replaces or removes it before sending a task, and the model tools reject it.
+What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 
 ## 2. Top-level ports and pad list
 
@@ -78,10 +80,12 @@ TBD (Srijan): framing of a task (header with lengths and k, then text bases, the
 4 bases per byte), output (edit distance; then CIGAR characters in M2), and backpressure.
 
 ## 5. Golden-model dump format (contract between model and testbenches)
-TBD (Lixuan), frozen on M0 day 5 (task L-2). Write it in `docs/spec/dump_format.md` and link it
-here. It must cover: per window, per text iteration i, per error level d: R[d], oldR[d] and the
-M/I/D (and S) bitvectors as hex words; the found (location, edit distance); every traceback step
-⟨patternI, textI, curError, op⟩; the CIGAR. Also the file naming and how the testbench finds a case.
+[dump_format.md](dump_format.md), draft 1.0 (Lixuan), frozen once Srijan approves (task L-2).
+It defines the text records (per window, text iteration i and error level d: R[d], oldR[d] and
+the M/S/D/I bitvectors; the hit; every traceback step ⟨patternI, textI, curError, op⟩; the
+CIGAR and result), the `$readmemh` files the testbenches load, and the file naming. Its §6
+lists behavior of the C model that the paper does not describe and that the RTL must match;
+§6.2 is an open question for M1.
 
 ## 6. Clocks, resets and CDC
 | Clock | Source | Frequency | Domain contents |
