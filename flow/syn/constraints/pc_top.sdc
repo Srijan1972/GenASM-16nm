@@ -1,0 +1,78 @@
+# flow/syn/constraints/pc_top.sdc -- M0 pipe-cleaner (pc_top): constraints shared by both modes.
+#
+# Read together with one mode file (H-3 builds the MMMC constraint modes from them):
+#   create_constraint_mode -name func   -sdc_files {pc_top.sdc pc_top_func.sdc}    PLL clock
+#   create_constraint_mode -name bypass -sdc_files {pc_top.sdc pc_top_bypass.sdc}  ref_clk
+# The mode files contain only the set_case_analysis on the clock mux.
+#
+# Clocks, domains and crossings: docs/spec/spec.md section 6. Load and slew values from TSMC
+# Lab/Design/top/sdc/N16_ADFP.sdc. Owner: Srijan (task S-8), reviewed by Haseeb.
+
+# ---------------------------------------------------------------- clocks
+# ref_clk: 25 MHz pad clock, PLL reference and (bypass mode) core clock.
+create_clock -name ref_clk  -period 40.0 [get_ports ref_clk]
+# clk_pll: 1 GHz, defined on the PLL output pin as TSMC's N16_ADFP.sdc does (PLL_FOUT:period 1).
+create_clock -name clk_pll  -period 1.0  [get_pins u_clk_rst_gen/u_pll/FOUT]
+# spi_sclk: SPI clock, at most 25 MHz (spec section 3). Toggles only during transactions.
+create_clock -name spi_sclk -period 40.0 [get_ports spi_sclk]
+
+set_clock_uncertainty -setup 0.05 [get_clocks clk_pll]
+set_clock_uncertainty -hold  0.02 [get_clocks clk_pll]
+set_clock_uncertainty -setup 0.20 [get_clocks {ref_clk spi_sclk}]
+set_clock_uncertainty -hold  0.05 [get_clocks {ref_clk spi_sclk}]
+
+# The three clocks are asynchronous to each other. -allow_paths keeps the crossing paths visible
+# to timing analysis: without it set_clock_groups turns them into false paths, and a false path
+# overrides set_max_delay (Genus/Innovus/Tempus command references), so the crossing limits below
+# would be silently ignored. Consequence: every intended crossing needs a set_max_delay below, and
+# any other path between these clocks shows up as a violation. That is deliberate: it is an
+# unintended clock-domain crossing.
+set_clock_groups -name async_clocks -asynchronous -allow_paths \
+    -group [get_clocks clk_pll] \
+    -group [get_clocks spi_sclk] \
+    -group [get_clocks ref_clk]
+
+# ---------------------------------------------------------------- clock-domain crossings
+# -ignore_clock_latency is the SDC 2.1 form of "datapath only": clock latencies are not counted.
+#
+# 1. Synchronizer first stages: sync2 (data_sync_q1) and reset_sync (rst_sync_q1). Covers the SPI
+#    request toggle (sclk -> clk_core), the acknowledge toggle (clk_core -> sclk) and, in M1, the
+#    async FIFO gray pointers. One destination cycle at 1 GHz; keeps gray-bus skew under a cycle.
+set_max_delay 1.0 -ignore_clock_latency -to [get_cells -hierarchical *_sync_q1_reg*]
+
+# 2. SPI command holding registers (sclk domain, written at the 44th sclk edge) -> core capture
+#    registers (clk_core, loaded when the synchronized request arrives two to three cycles later).
+set_max_delay 1.0 -ignore_clock_latency \
+    -from [get_cells -hierarchical hold_*_reg*] \
+    -to   [get_cells -hierarchical cap_*_reg*]
+
+# 3. SPI response register (clk_core) -> spi_miso, combinational through the bit-select mux.
+#    Written at least 16 core cycles before the next transaction reads it (spec section 3).
+set_max_delay 10.0 -ignore_clock_latency \
+    -from [get_cells -hierarchical resp_hold_reg*] \
+    -to   [get_ports spi_miso]
+
+# ---------------------------------------------------------------- static and monitor pins
+# Straps and reset: change only while the chip is idle. rst_n resets the SPI logic directly and
+# the core through reset_sync (whose first stage is covered above).
+set_false_path -from [get_ports {rst_n pll_bypass pll_pd}]
+# PLL lock: asynchronous status. Goes to the pll_lock pad, the STATUS synchronizer and the core
+# reset request; all three tolerate any arrival time. The PLL .lib has a zero-delay arc FIN -> LD,
+# through which ref_clk would propagate as a clock into those data and reset pins (Genus
+# check_timing_intent: "sequential data pins driven by a clock signal"). Cut it. (FIN -> FOUT
+# needs no cut: create_clock clk_pll on FOUT stops ref_clk there.)
+set_disable_timing -from FIN -to LD [get_cells u_clk_rst_gen/u_pll]
+# Monitor outputs, observed asynchronously by the tester (pll_lock, heartbeat frequency).
+set_false_path -to [get_ports {pll_lock heartbeat}]
+
+# ---------------------------------------------------------------- SPI I/O (mode 0)
+# The host launches mosi and cs_n after the falling sclk edge and samples miso at the rising
+# edge. Delays as in TSMC's N16_ADFP.sdc: max 10 %, min 1 % of the period.
+set_input_delay  -clock spi_sclk -clock_fall -max 4.0 [get_ports {spi_mosi spi_cs_n}]
+set_input_delay  -clock spi_sclk -clock_fall -min 0.4 [get_ports {spi_mosi spi_cs_n}]
+set_output_delay -clock spi_sclk -max 4.0 [get_ports spi_miso]
+set_output_delay -clock spi_sclk -min 0.4 [get_ports spi_miso]
+
+# ---------------------------------------------------------------- environment
+set_input_transition 0.2 [all_inputs]
+set_load 2.0 [all_outputs]
