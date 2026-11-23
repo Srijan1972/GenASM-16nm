@@ -1,0 +1,3 @@
+# Unit regression: `make regress SUITE=unit`. One test name (a directory in verif/unit/) per line.
+# Required to pass before every merge to main.
+tb_pkg_selftest

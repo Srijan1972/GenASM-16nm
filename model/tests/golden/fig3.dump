@@ -1,0 +1,32 @@
+GENASM_DUMP 1.0 aligner
+CASE fig3 n=5 m=4 k=1 W=64 O=24
+TEXT CGTGA
+PATTERN CTGA
+WIN 0 text_start=0 pat_start=0 n=5 m=4 k=1 words=1
+PM 0 A=fffffffffffffffe C=fffffffffffffff7 G=fffffffffffffffd T=fffffffffffffffb
+ITER 0 4 c=A
+DC 0 4 0 R=fffffffffffffffe oldR=ffffffffffffffff M=fffffffffffffffe S=ffffffffffffffff D=ffffffffffffffff I=ffffffffffffffff
+DC 0 4 1 R=fffffffffffffffc oldR=ffffffffffffffff M=fffffffffffffffe S=fffffffffffffffe D=ffffffffffffffff I=fffffffffffffffc
+ITER 0 3 c=G
+DC 0 3 0 R=fffffffffffffffd oldR=fffffffffffffffe M=fffffffffffffffd S=ffffffffffffffff D=ffffffffffffffff I=ffffffffffffffff
+DC 0 3 1 R=fffffffffffffff8 oldR=fffffffffffffffc M=fffffffffffffffd S=fffffffffffffffc D=fffffffffffffffe I=fffffffffffffffa
+ITER 0 2 c=T
+DC 0 2 0 R=fffffffffffffffb oldR=fffffffffffffffd M=fffffffffffffffb S=ffffffffffffffff D=ffffffffffffffff I=ffffffffffffffff
+DC 0 2 1 R=fffffffffffffff0 oldR=fffffffffffffff8 M=fffffffffffffffb S=fffffffffffffffa D=fffffffffffffffd I=fffffffffffffff6
+ITER 0 1 c=G
+DC 0 1 0 R=ffffffffffffffff oldR=fffffffffffffffb M=ffffffffffffffff S=ffffffffffffffff D=ffffffffffffffff I=ffffffffffffffff
+DC 0 1 1 R=fffffffffffffff0 oldR=fffffffffffffff0 M=fffffffffffffffd S=fffffffffffffff6 D=fffffffffffffffb I=fffffffffffffffe
+ITER 0 0 c=C
+DC 0 0 0 R=ffffffffffffffff oldR=ffffffffffffffff M=ffffffffffffffff S=ffffffffffffffff D=ffffffffffffffff I=ffffffffffffffff
+DC 0 0 1 R=fffffffffffffff6 oldR=fffffffffffffff0 M=fffffffffffffff7 S=fffffffffffffffe D=ffffffffffffffff I=fffffffffffffffe
+HIT 0 loc=0 ed=1
+TB 0 0 patternI=3 textI=0 curError=1 op=M
+TB 0 1 patternI=2 textI=1 curError=1 op=D
+TB 0 2 patternI=2 textI=2 curError=0 op=M
+TB 0 3 patternI=1 textI=3 curError=0 op=M
+TB 0 4 patternI=0 textI=4 curError=0 op=M
+CIGAR 0 1M1D3M
+NEXT 0 text_consumed=5 pat_consumed=4
+WARN - upstream_buffer_overflow
+RESULT status=ok ed=1 score=-3 cigar=1M1D3M cigar2=1M1D3M md=1^G3 text_end=5 pat_end=4 nM=4 nS=0 nI=0 nD=1 nOpen=1 nExt=0
+END
