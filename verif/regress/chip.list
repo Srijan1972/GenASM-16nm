@@ -1,0 +1,7 @@
+# Chip regression: `make regress SUITE=chip`. One test name (a directory in verif/chip/) per line.
+# M0 pipe-cleaner chip (pc_top), RTL, through the pads; every test runs in bypass and PLL mode.
+pc_smoke           # SPI protocol, ID, SCRATCH, STATUS, CTRL, LFSR
+pc_sram            # all 256 SRAM halves over SPI
+pc_fill_checksum   # fill and checksum against the LFSR model; behavior while busy
+pc_clock           # heartbeat frequency, PLL lock, commands sent before lock
+pc_reset           # short transactions, reset mid-transaction, core-only reset

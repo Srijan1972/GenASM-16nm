@@ -30,7 +30,7 @@ package genasm_tb_pkg;
   function automatic void tb_error(string msg);
     error_count++;
     if (mute_errors) return;
-    if (error_count <= max_errors_printed) $display("ERROR @%0t: %s", $time, msg);
+    if (error_count <= max_errors_printed) $display("ERROR @%0.3f ns: %s", $realtime, msg);
     else if (error_count == max_errors_printed + 1) $display("ERROR: more errors follow, not printed");
   endfunction
 
@@ -64,7 +64,7 @@ package genasm_tb_pkg;
   // Start once from an initial block: fails the test if it is still running after `limit`.
   task automatic tb_watchdog(time limit);
     #limit;
-    tb_error($sformatf("watchdog: test still running after %0t", limit));
+    tb_error($sformatf("watchdog: test still running after %0d ns", limit));
     tb_finish();
   endtask
 
