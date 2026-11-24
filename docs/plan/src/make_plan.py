@@ -674,8 +674,8 @@ story += B([
     "(" + M("rtl/dc-array") + ", " + M("pd/m1-floorplan") + ", " + M("verif/tb-regress") + "), "
     "and have one other member review each merge.",
     "<b>Tag each milestone</b> (" + M("m0") + ", " + M("m1") + ", " + M("m2") + ", " + M("m3") +
-    "). The GDS itself lives in a shared directory on the server (it contains merged TSMC "
-    "layout). Record its path and md5 in results/MS/.",
+    "). The GDS itself stays out of git, in the run directory of whoever produced it (it "
+    "contains merged TSMC layout). Record its path and md5 in results/MS/.",
     "<b>One source for parameters.</b> genasm_pkg.sv is authoritative, and model/tools generates "
     "params.h from it so the C model and RTL cannot drift.",
     "<b>Large data is never committed.</b> Datasets, waveforms and big vector sets are "
