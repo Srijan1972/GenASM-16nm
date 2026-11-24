@@ -5,3 +5,4 @@ sram_wrap          # SRAM wrappers with the TSMC macro models
 sram_wrap_behav    # the same test with +define+GENASM_SRAM_BEHAV
 sync               # sync2, reset_sync, pulse_sync
 async_fifo
+pc0_core           # core-only pipe-cleaner (reset_sync, LFSR, one SRAM); also the gate-level test
