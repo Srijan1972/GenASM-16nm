@@ -69,7 +69,7 @@ runs/         all tool output (ignored)
 - `main` always passes `make check-env`, `make model-test` and the unit regression. Work on a
   branch (`rtl/...`, `verif/...`, `pd/...`, `model/...`, `docs/...`), and get one review before merging.
 - Tag the commit that produced each milestone GDS (`m0`, `m1`, `m2`, `m3`). GDS files stay out of
-  git, in the shared directory. Record their path and md5 in `results/<ms>/`.
+  git, in the `runs/` of whoever produced them. Record their path and md5 in `results/<ms>/`.
 - `rtl/pkg/genasm_pkg.sv` is the single source of design parameters; the C model reads a header
   generated from it.
 - Scripts, not GUI clicks: anything explored in a GUI is written back as Tcl before it counts.

@@ -76,8 +76,10 @@ Start from our ECE 9433 Lab 2 subordinate: SPI mode 0, MSB first, 44-bit message
 changes the read timing: read data comes back in the **next** transaction. Srijan documents the
 exact protocol in `docs/spec/spec.md` §3.
 
-### D-009  Hand-off storage
+### D-009  Hand-offs between members
 **Status:** proposed  **Owner:** Srijan (S-1)
-GDS/OASIS, routed netlists, SDF and SPEF that someone else needs go to
-`/home/sg9109/genasm_share/<ms>/<date>_<what>/` (ACL-shared to ak13118 and lx2349) with a
-one-line `README` saying which commit produced them. Never commit them to git.
+Tool outputs (netlists, DEF, SPEF, SDF, GDS/OASIS) stay in the `runs/` of the clone that
+produced them; they are never copied between users and never committed to git. A
+hand-off is a pushed commit (or tag) whose hash the producer posts in the team chat; the receiver
+checks it out and reruns the stages they need in their own clone. For a milestone GDS, its path
+on the server and its md5 are recorded in `results/<ms>/`.
