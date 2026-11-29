@@ -107,7 +107,7 @@ carries `{2'b10, addr, data}`. Check the echoed `op`/`addr` to detect a dropped 
 ### 3.1 M0 pipe-cleaner register map
 | Addr | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 0x000–0x0FF | `SRAM` | RW | X | 128 × 64-bit SRAM as 256 × 32-bit halves: `addr[7:1]` = row, `addr[0]` = half (0 = bits 31:0, 1 = bits 63:32; the write mask protects the other half). While busy: writes are dropped (the echo is still the write data), reads return 0 |
+| 0x000–0x0FF | `SRAM` | RW | X | 128 × 64-bit SRAM as 256 × 32-bit halves: `addr[7:1]` = row, `addr[0]` = half (0 = bits 31:0, 1 = bits 63:32; the write mask protects the other half). While busy: writes are dropped (the echo is still the write data), reads return 0. Contents are undefined after any reset (§6.2) |
 | 0x100 | `ID` | RO | `32'h4745_4E30` ("GEN0") | sanity check |
 | 0x101 | `SCRATCH` | RW | 0 | read-back test; also the fill seed |
 | 0x102 | `LFSR` | RO | – | bits 31:0 of the LFSR when the read executes |
@@ -187,6 +187,12 @@ The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_ti
 - **Core-only reset** (PLL loses lock while `rst_n` = 1): the core resets its acknowledge toggle
   while the SPI side keeps its request toggle, so the last accepted command may be executed once
   more when the core leaves reset (if the toggle was 1); the protocol is consistent again after it.
+- **SRAM contents are undefined after any reset** (power-up, `rst_n`, or a core-only reset).
+  The SRAM input registers clear asynchronously, so a reset during an access can change `CEB`,
+  the address and the data inside the macro's setup/hold window: the access may hit any row, and
+  the TSMC model then sets the whole array to X. Software writes an SRAM before reading it. This
+  applies to every SRAM on the chip (M0 pipe-cleaner SRAM, M1 DC-SRAM, M2 TB-SRAMs); none of them
+  is expected to hold data across a reset.
 - **Power-up sequence:** `rst_n` = 0 and `pll_pd` = 1 for ≥ 1 µs (the PLL needs PD high for 1 µs
   to initialize), with `ref_clk` running; `rst_n` = 1; `pll_pd` = 0; wait for `pll_lock`
   (`STATUS` bit 0); the core leaves reset two core cycles after lock. Lock takes about 200 µs in
