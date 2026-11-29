@@ -147,7 +147,7 @@ backpressure. Lengths are 16-bit fields (§1 `TEXT_MAX`, `PAT_MAX`). The streams
 core through `rtl/common/async_fifo.sv`.
 
 ## 5. Golden-model dump format (contract between model and testbenches)
-[dump_format.md](dump_format.md), draft 1.0 (Lixuan), frozen once Srijan approves (task L-2).
+[dump_format.md](dump_format.md), version 1.0 (Lixuan), frozen 2026-11-28 (task L-2).
 It defines the text records (per window, text iteration i and error level d: R[d], oldR[d] and
 the M/S/D/I bitvectors; the hit; every traceback step ⟨patternI, textI, curError, op⟩; the
 CIGAR and result), the `$readmemh` files the testbenches load, and the file naming. Its §6
