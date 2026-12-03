@@ -5,8 +5,9 @@
 //      changes, and the next response is still that of the last complete command (spec 3.0).
 //   2. rst_n asserted in the middle of a transaction, at several bit positions and in both
 //      sclk phases: after the reset the first response is all zeros, SCRATCH and CTRL are 0,
-//      STATUS shows no operation, the SPI works, and the SRAM kept its contents (it has no
-//      reset).
+//      STATUS shows no operation, and the SPI works. SRAM contents are undefined after any
+//      reset (spec 6.2: the SRAM inputs clear asynchronously), so the test does not read what
+//      it wrote before the reset; it checks that rows written after the reset read back.
 //   3. rst_n asserted while a fill runs (bypass mode, where a fill outlasts a transaction):
 //      the chip comes back idle and a new fill + checksum gives the right result.
 //   4. PLL mode: the core alone is reset when the PLL loses lock while rst_n stays 1
@@ -97,6 +98,11 @@ module tb;
       h.assert_reset(bypass);
       h.release_reset();
       check_after_reset($sformatf("after reset %0.1f sclk periods into a transaction", when_ns[n]));
+      // The SRAM is usable again: written after the reset, it reads back (spec 6.2).
+      rows[5]  = {$urandom(), $urandom()};
+      rows[70] = {$urandom(), $urandom()};
+      h.sram_write_row(5, rows[5]);
+      h.sram_write_row(70, rows[70]);
       h.sram_read_row(5, row);
       `CHECK_EQ(row, rows[5]);
       h.sram_read_row(70, row);
