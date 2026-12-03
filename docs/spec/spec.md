@@ -2,19 +2,19 @@
 
 | | |
 |---|---|
-| Version | 0.2 (draft: §1–4 and §6 filled in by Srijan). Becomes 1.0 when frozen at the end of M0 day 5 (task E-3) |
-| Status | draft |
+| Version | 1.0, frozen 2026-11-28 (task E-3) |
+| Status | frozen: changes need a `docs/decisions.md` entry |
 | Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb |
 
-Rules: every **TBD** gets an owner's name next to it. Once frozen, changes need a
-`docs/decisions.md` entry and a note to the other two members. Proposed values below come from
-the execution plan; change them if the team disagrees, but write down why.
+Rules: every **TBD** has an owner's name and a date next to it. Since the freeze, changes need a
+`docs/decisions.md` entry and a note to the other two members. Values below come from the
+execution plan unless a `docs/decisions.md` entry says otherwise.
 
 ---
 
 ## 1. Parameters (single source: `rtl/pkg/genasm_pkg.sv`)
 
-| Name | Proposed | Meaning |
+| Name | Value | Meaning |
 |---|---|---|
 | `NUM_PE` | 64 | PEs in the cyclic GenASM-DC array (PE x handles error levels d ≡ x mod NUM_PE) |
 | `WORD` | 64 | bitvector word width (bits) |
@@ -22,7 +22,7 @@ the execution plan; change them if the team disagrees, but write down why.
 | `O` | 24 | window overlap |
 | `K_MAX` | 64 | largest per-window error threshold (the C code uses min(k, W)) |
 | `BASE_W` | 2 | bits per base: **A=2'b00, C=2'b01, G=2'b10, T=2'b11** (matches the bitmask order A,C,G,T in `generatePatternBitmasksACGT`) |
-| `TEXT_MAX`, `PAT_MAX` | 65535 (proposed, Srijan) | longest text region / pattern one task accepts: 16-bit length fields in the task header (§4). Covers the 100 bp and 250 bp short-read sets and PBSIM long reads (~10 kbp). The windowed design only buffers a few windows, so the limit is the header field, not memory. Confirm when §4 is written (M1) |
+| `TEXT_MAX`, `PAT_MAX` | 65535 | longest text region / pattern one task accepts: 16-bit length fields in the task header (§4). Covers the 100 bp and 250 bp short-read sets and PBSIM long reads (~10 kbp). The windowed design only buffers a few windows, so the limit is the header field, not memory. Srijan confirms it when §4 is written (M1 day 2) |
 
 The package also defines the SRAM geometry (`SRAM_ROWS` = 128, `SRAM_AW` = 7, `SRAM_DW` = 64),
 the SPI message fields (`SPI_OP_W` = 2, `SPI_ADDR_W` = 10, `SPI_DATA_W` = 32, `SPI_MSG_W` = 44)
@@ -30,7 +30,7 @@ and the types `bv_t`, `base_t`, `tb_op_t` (M=0, S=1, D=2, I=3, the codes of the 
 and `spi_op_t`. Write each parameter as `localparam int NAME = <decimal>;` on its own line:
 `model/tools/gen_params.py` turns exactly that form into `runs/model/include/params.h`.
 
-Non-ACGT input (e.g. `N`): proposed (Lixuan): not supported. A base is 2 bits, so the chip cannot
+Non-ACGT input (e.g. `N`): not supported (Lixuan). A base is 2 bits, so the chip cannot
 represent `N`; the host replaces or removes it before sending a task, and the model tools reject it.
 What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 
@@ -47,7 +47,7 @@ What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 | `spi_miso` | out | PDCDG_* | 0 while `spi_cs_n` = 1 |
 | `pll_lock` | out | PDCDG_* | PLL LD, unsynchronized |
 | `heartbeat` | out | PDCDG_* | core clock / 2^(5 + CTRL[7:4]), proves the core clock runs (§3.1) |
-| `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | counts TBD (Haseeb) |
+| `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | counts TBD (Haseeb, H-8, M0 day 12) |
 
 Pad tie-offs (TSMC `Lab/Design/top/rtl/IO_PAD.v`): input `I=0 OEN=1 IE=1`, read `C`;
 output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side (Haseeb decides in the
@@ -107,7 +107,7 @@ carries `{2'b10, addr, data}`. Check the echoed `op`/`addr` to detect a dropped 
 ### 3.1 M0 pipe-cleaner register map
 | Addr | Name | Access | Reset | Description |
 |---|---|---|---|---|
-| 0x000–0x0FF | `SRAM` | RW | X | 128 × 64-bit SRAM as 256 × 32-bit halves: `addr[7:1]` = row, `addr[0]` = half (0 = bits 31:0, 1 = bits 63:32; the write mask protects the other half). While busy: writes are dropped (the echo is still the write data), reads return 0 |
+| 0x000–0x0FF | `SRAM` | RW | X | 128 × 64-bit SRAM as 256 × 32-bit halves: `addr[7:1]` = row, `addr[0]` = half (0 = bits 31:0, 1 = bits 63:32; the write mask protects the other half). While busy: writes are dropped (the echo is still the write data), reads return 0. Contents are undefined after any reset (§6.2) |
 | 0x100 | `ID` | RO | `32'h4745_4E30` ("GEN0") | sanity check |
 | 0x101 | `SCRATCH` | RW | 0 | read-back test; also the fill seed |
 | 0x102 | `LFSR` | RO | – | bits 31:0 of the LFSR when the read executes |
@@ -147,12 +147,12 @@ backpressure. Lengths are 16-bit fields (§1 `TEXT_MAX`, `PAT_MAX`). The streams
 core through `rtl/common/async_fifo.sv`.
 
 ## 5. Golden-model dump format (contract between model and testbenches)
-[dump_format.md](dump_format.md), draft 1.0 (Lixuan), frozen once Srijan approves (task L-2).
+[dump_format.md](dump_format.md), version 1.0 (Lixuan), frozen 2026-11-28 (task L-2).
 It defines the text records (per window, text iteration i and error level d: R[d], oldR[d] and
 the M/S/D/I bitvectors; the hit; every traceback step ⟨patternI, textI, curError, op⟩; the
 CIGAR and result), the `$readmemh` files the testbenches load, and the file naming. Its §6
 lists behavior of the C model that the paper does not describe and that the RTL must match;
-§6.2 is an open question for M1.
+§6.2 is an open question for M1 (Srijan, M1 day 2).
 
 ## 6. Clocks, resets and CDC
 
@@ -187,6 +187,12 @@ The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_ti
 - **Core-only reset** (PLL loses lock while `rst_n` = 1): the core resets its acknowledge toggle
   while the SPI side keeps its request toggle, so the last accepted command may be executed once
   more when the core leaves reset (if the toggle was 1); the protocol is consistent again after it.
+- **SRAM contents are undefined after any reset** (power-up, `rst_n`, or a core-only reset).
+  The SRAM input registers clear asynchronously, so a reset during an access can change `CEB`,
+  the address and the data inside the macro's setup/hold window: the access may hit any row, and
+  the TSMC model then sets the whole array to X. Software writes an SRAM before reading it. This
+  applies to every SRAM on the chip (M0 pipe-cleaner SRAM, M1 DC-SRAM, M2 TB-SRAMs); none of them
+  is expected to hold data across a reset.
 - **Power-up sequence:** `rst_n` = 0 and `pll_pd` = 1 for ≥ 1 µs (the PLL needs PD high for 1 µs
   to initialize), with `ref_clk` running; `rst_n` = 1; `pll_pd` = 0; wait for `pll_lock`
   (`STATUS` bit 0); the core leaves reset two core cycles after lock. Lock takes about 200 µs in
@@ -213,5 +219,6 @@ Synchronizer first stages are named `*_sync_q1` (`sync2`: `data_sync_q1`, `reset
 asynchronous data by design), and LEC and the SDC find them by that name.
 
 ## 7. Physical constraints
-TBD (Haseeb): die size, pad-ring side assignment, bump map, PLL placement, macro placement rules,
-power-grid layers, keep-outs. Floorplan study result (task H-9) goes here.
+TBD (Haseeb, H-8 and H-9, M0 day 12): die size, pad-ring side assignment, bump map, PLL
+placement, macro placement rules, power-grid layers, keep-outs. Floorplan study result (task H-9)
+goes here.
