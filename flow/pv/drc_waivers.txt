@@ -1,0 +1,1 @@
+pc0_core AP.DN.1.T core-only block has no pad metal, the flagged window is the whole die

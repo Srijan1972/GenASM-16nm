@@ -1,9 +1,44 @@
+proc pnr_tap_mode {rule bottom top} {
+    set_db add_well_taps_rule $rule
+    set_db add_well_taps_bottom_tap_cell $bottom
+    set_db add_well_taps_top_tap_cell $top
+}
+
+proc pnr_row_check {} {
+    global TECH
+    set first ""
+    set ys {}
+    if {[catch {
+        set ymin 1e30
+        foreach r [get_db rows] {
+            lassign [pnr_rect [get_db $r .rect]] x1 y1 x2 y2
+            if {[lsearch -exact $ys $y1] < 0} {
+                lappend ys $y1
+            }
+            if {$y1 < $ymin} {
+                set ymin $y1
+                set first [string tolower [get_db $r .orient]]
+            }
+        }
+    } err] || $first eq ""} {
+        gf_warn "could not read the row orientations to confirm the first row is flipped: [lindex [split $err "\n"] 0]"
+        return
+    }
+    set n [llength $ys]
+    gf_gate first_row_flipped [expr {$first eq $TECH(fp_first_row)}] "lowest row orientation $first, expected $TECH(fp_first_row)"
+    gf_gate row_count_even [expr {$n % 2 == 0}] "$n rows"
+}
+
 proc pnr_step_floorplan {} {
     global PDK TECH CFG
 
     lassign $CFG(fp_die) die_w die_h
     lassign $CFG(fp_margin) ml mb mr mt
-    create_floorplan -site $TECH(site) -core_margins_by die -die_size [list $die_w $die_h $ml $mb $mr $mt]
+    set box [list $die_w $die_h $ml $mb $mr $mt]
+    gf_try \
+        [list create_floorplan -site $TECH(site) -core_margins_by die -flip $TECH(fp_flip) -die_size $box] \
+        [list eval_legacy "floorPlan -site $TECH(site) -coreMarginsBy die -flip $TECH(fp_flip) -d $box"]
+    pnr_row_check
 
     lassign [pnr_rect [get_db designs .core_bbox]] cx1 cy1 cx2 cy2
     gf_note core_box "$cx1 $cy1 $cx2 $cy2"
@@ -26,6 +61,12 @@ proc pnr_step_floorplan {} {
     foreach {attr cells} $TECH(endcap) {
         set_db add_endcaps_$attr [gf_cells $cells]
     }
+    set tap_b [gf_cells [list $TECH(tap_bottom_cell)]]
+    set tap_t [gf_cells [list $TECH(tap_top_cell)]]
+    gf_try {set_db add_endcaps_boundary_tap true} {eval_legacy {setEndCapMode -boundary_tap true}}
+    gf_try \
+        [list pnr_tap_mode $TECH(tap_rule) $tap_b $tap_t] \
+        [list eval_legacy "set_well_tap_mode -rule $TECH(tap_rule) -bottom_tap_cell $tap_b -top_tap_cell $tap_t"]
     add_endcaps -prefix ENDCAP
     set n_cap [llength [get_db insts ENDCAP*]]
     gf_gate endcaps [expr {$n_cap > 0}] "$n_cap boundary cells"
@@ -36,4 +77,6 @@ proc pnr_step_floorplan {} {
     gf_gate well_taps [expr {$n_tap > 0}] "$n_tap tap cells"
 
     gf_soft {check_floorplan -out_file reports/floorplan/check_floorplan.rpt}
+    gf_soft {eval_legacy {verifyEndCap -report reports/floorplan/verify_endcap.rpt}}
+    gf_soft {eval_legacy {verifyWellTap -report reports/floorplan/verify_welltap.rpt}}
 }

@@ -34,6 +34,7 @@ set CFG(macro_halo)     2.0
 set CFG(power_nets)     {VDD}
 set CFG(ground_nets)    {VSS}
 set CFG(gds_merge)      {stdcell_gds sram_gds}
+set CFG(lvs_ips)        {stdcell sram}
 
 switch -- "$MS/$DESIGN" {
     m0/pc0_core {
@@ -48,7 +49,7 @@ switch -- "$MS/$DESIGN" {
 
         set CFG(macro_cells) {TS1N16ADFPCLLLVTA128X64M4SWSHOD}
         set CFG(fp_die)      {72.0 187.2}
-        set CFG(fp_margin)   {6.03 5.76 6.03 5.76}
+        set CFG(fp_margin)   {6.03 5.76 6.03 6.336}
         set CFG(macros) {
             {u_sram/u_mem TS1N16ADFPCLLLVTA128X64M4SWSHOD 23.13 21.888 r0}
         }
@@ -82,6 +83,7 @@ switch -- "$MS/$DESIGN" {
         set CFG(power_nets)     {VDD VDDPST AVDD DVDD}
         set CFG(ground_nets)    {VSS}
         set CFG(gds_merge)      {stdcell_gds sram_gds io_gds pll_gds bump_gds}
+        set CFG(lvs_ips)        {stdcell sram io pll}
     }
     default {
         gf_die "design_config: unknown design '$DESIGN' for MS=$MS (m0: pc0_core, pc_top)"
