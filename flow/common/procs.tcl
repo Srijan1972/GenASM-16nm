@@ -315,3 +315,45 @@ proc gf_timing_gates {prefix setup_views hold_views} {
         }
     }
 }
+
+proc gf_macro_halo {name} {
+    foreach {inst halo} $::CFG(macro_halos) {
+        if {$inst eq $name} {
+            return $halo
+        }
+    }
+    return [list $::CFG(macro_halo) $::CFG(macro_halo)]
+}
+
+proc gf_bump_table {origins array pitch assign} {
+    lassign $array rows cols
+    set out {}
+    array set seen {}
+    foreach {name role net} $assign {
+        if {![regexp {^([A-Za-z]+)_(\d+)_(\d+)$} $name -> grid r c]} {
+            gf_die "bump name '$name' is not <grid>_<row>_<column>"
+        }
+        if {![dict exists $origins $grid]} {
+            gf_die "bump $name: no origin for grid $grid"
+        }
+        if {$r < 1 || $r > $rows || $c < 1 || $c > $cols} {
+            gf_die "bump $name is outside the $rows x $cols array"
+        }
+        if {[info exists seen($name)]} {
+            gf_die "bump $name is listed twice"
+        }
+        if {$role ni {pad mesh none}} {
+            gf_die "bump $name: role '$role' is not pad, mesh or none"
+        }
+        set seen($name) 1
+        lassign [dict get $origins $grid] x0 y0
+        set x [format %.3f [expr {$x0 + ($c - 1) * $pitch}]]
+        set y [format %.3f [expr {$y0 + ($r - 1) * $pitch}]]
+        lappend out [list $name $x $y $role $net]
+    }
+    set want [expr {$rows * $cols * [dict size $origins]}]
+    if {[llength $out] != $want} {
+        gf_die "the bump table has [llength $out] entries, the arrays hold $want"
+    }
+    return $out
+}

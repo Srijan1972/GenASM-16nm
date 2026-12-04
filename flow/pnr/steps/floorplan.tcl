@@ -43,19 +43,26 @@ proc pnr_step_floorplan {} {
     lassign [pnr_rect [get_db designs .core_bbox]] cx1 cy1 cx2 cy2
     gf_note core_box "$cx1 $cy1 $cx2 $cy2"
 
-    set halo $CFG(macro_halo)
     foreach m $CFG(macros) {
         lassign $m name cell x y orient
+        lassign [gf_macro_halo $name] hx hy
         set inst [get_db insts $name]
         place_inst $name $x $y $orient
         set_db $inst .place_status fixed
-        create_place_halo -insts $name -halo_deltas [list $halo $halo $halo $halo] -snap_to_site
+        create_place_halo -insts $name -halo_deltas [list $hx $hy $hx $hy] -snap_to_site
         lassign [pnr_rect [get_db $inst .bbox]] x1 y1 x2 y2
-        if {$x1 - $halo < $cx1 - 0.001 || $y1 - $halo < $cy1 - 0.001 ||
-            $x2 + $halo > $cx2 + 0.001 || $y2 + $halo > $cy2 + 0.001} {
+        if {$x1 - $hx < $cx1 - 0.001 || $y1 - $hy < $cy1 - 0.001 ||
+            $x2 + $hx > $cx2 + 0.001 || $y2 + $hy > $cy2 + 0.001} {
             gf_die "macro $name at ($x1 $y1 $x2 $y2) with its halo is outside the core ($cx1 $cy1 $cx2 $cy2)"
         }
-        gf_note "macro_[file tail $name]" "$cell at $x1 $y1 $x2 $y2 $orient"
+        if {abs($x1 - $x) > 0.002 || abs($y1 - $y) > 0.002} {
+            gf_die "macro $name landed at ($x1 $y1), not at ($x $y) as CFG(macros) asks"
+        }
+        gf_note "macro_[file tail $name]" "$cell at $x1 $y1 $x2 $y2 $orient, halo $hx $hy"
+    }
+
+    if {$CFG(chip)} {
+        chip_io
     }
 
     foreach {attr cells} $TECH(endcap) {
@@ -75,6 +82,12 @@ proc pnr_step_floorplan {} {
     add_well_taps -cell $tap -cell_interval $TECH(tap_interval) -checker_board -prefix WELLTAP
     set n_tap [llength [get_db insts WELLTAP*]]
     gf_gate well_taps [expr {$n_tap > 0}] "$n_tap tap cells"
+
+    if {$CFG(chip)} {
+        chip_bumps
+        chip_ap_signal
+        chip_port_nets
+    }
 
     gf_soft {check_floorplan -out_file reports/floorplan/check_floorplan.rpt}
     gf_soft {eval_legacy {verifyEndCap -report reports/floorplan/verify_endcap.rpt}}

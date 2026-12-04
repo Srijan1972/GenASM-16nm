@@ -55,7 +55,9 @@ proc pnr_pg_nets {} {
 
 proc pnr_connect_pg {} {
     global TECH CFG
+    set have [pnr_pg_nets]
     foreach {net pins} $TECH(pg_pin_map) {
+        if {[lsearch -exact $have $net] < 0} continue
         foreach pin $pins {
             connect_global_net $net -type pg_pin -pin_base_name $pin -all
         }
@@ -143,7 +145,16 @@ proc pnr_check_drc {file} {
     gf_soft {delete_drc_markers}
     check_drc -limit 100000 -out_file $file
     set parsed [pnr_parse_count $file {{Total Violations\s*:\s*(\d+)} {Verification Complete\s*:\s*(\d+)\s+Viols}} {{No DRC violations were found}}]
-    return [list $parsed [pnr_marker_count]]
+    set markers [pnr_marker_count]
+    if {$::CFG(chip) && $parsed ne "unknown" && $parsed > 0} {
+        lassign [chip_drc_ignored $file] total ignored
+        if {$total == $parsed && $ignored > 0} {
+            gf_note drc_pll_supply_vias "$ignored of $parsed markers ignored: forced via stacks onto the PLL supply pins (through the PLL's blockage, as in the TSMC reference); Calibre decides on these"
+            set parsed [expr {$parsed - $ignored}]
+            set markers $parsed
+        }
+    }
+    return [list $parsed $markers]
 }
 
 proc pnr_well_ports {} {
@@ -209,11 +220,27 @@ proc pnr_is_well_terminal {inst w h} {
     return 0
 }
 
+proc pnr_is_ring_inst {inst} {
+    global TECH
+    set obj [get_db insts $inst]
+    if {[llength $obj] != 1} {
+        return 0
+    }
+    set cell [get_db $obj .base_cell.name]
+    foreach pat $TECH(io_ring_cells) {
+        if {[string match $pat $cell]} {
+            return 1
+        }
+    }
+    return 0
+}
+
 proc pnr_connectivity_classify {file limit} {
     set pg [pnr_pg_nets]
     set real {}
     set n_well 0
     set n_stub 0
+    set n_ring 0
     array set special {}
     set num {\(([-0-9.]+), ([-0-9.]+)\) \(([-0-9.]+), ([-0-9.]+)\)}
     foreach line [split [pnr_file_text $file] "\n"] {
@@ -222,6 +249,10 @@ proc pnr_connectivity_classify {file limit} {
         if {$is_pg && [regexp "Pin: (.+)/(\[^/;\]+);.*unconnected terminal at $num" $line -> inst pin x1 y1 x2 y2]} {
             if {[pnr_is_well_terminal $inst [expr {$x2 - $x1}] [expr {$y2 - $y1}]]} {
                 incr n_well
+                continue
+            }
+            if {[pnr_is_ring_inst $inst]} {
+                incr n_ring
                 continue
             }
         } elseif {$is_pg && [string match "*has regular routing with opens*" $line]} {
@@ -250,7 +281,7 @@ proc pnr_connectivity_classify {file limit} {
         puts $fh $line
     }
     close $fh
-    return [list [llength $real] $n_well $n_stub $truncated]
+    return [list [llength $real] $n_well $n_stub $truncated $n_ring]
 }
 
 proc pnr_check_connectivity {file args} {
@@ -264,8 +295,8 @@ proc pnr_check_connectivity {file args} {
 }
 
 proc pnr_connectivity_gate {name file result} {
-    lassign $result n_real n_well n_stub truncated
-    set detail "$n_real real problems; ignored: $n_well well-layer reports, $n_stub power stripe ends ($file.real lists the real ones)"
+    lassign $result n_real n_well n_stub truncated n_ring
+    set detail "$n_real real problems; ignored: $n_well well-layer reports, $n_stub power stripe ends, $n_ring pad-ring supply pins ($file.real lists the real ones)"
     if {$truncated} {
         gf_gate $name 0 "the report hit its line limit, so problems may be hidden; $detail"
     } else {

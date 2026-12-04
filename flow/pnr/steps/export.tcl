@@ -14,6 +14,9 @@ proc pnr_step_export {} {
     gf_try [list write_def -routing outputs/$top.def.gz] [list write_def outputs/$top.def.gz]
     gf_gate def_written [file exists outputs/$top.def.gz] "outputs/$top.def.gz"
 
+    if {$CFG(chip)} {
+        gf_soft {eval_legacy {setStreamOutMode -virtualConnection false -labelAllPinShape true}}
+    }
     set merge {}
     foreach key $CFG(gds_merge) {
         lappend merge $PDK($key)

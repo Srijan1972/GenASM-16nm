@@ -17,8 +17,11 @@ set TECH(lab_common_file)   $ADFP_LAB/Work/top/02_netlist_to_gds/scr/aprCommonSe
 set TECH(well_layers) {NW PW}
 
 set TECH(pg_pin_map) {
-    VDD {VDD VDDM VPP TVDD}
-    VSS {VSS VBB}
+    VDD    {VDD VDDM VPP TVDD}
+    VSS    {VSS VBB AHVSS DVSS}
+    VDDPST {VDDPST}
+    AVDD   {AHVDD}
+    DVDD   {DVDD}
 }
 
 set TECH(endcap) {
@@ -41,7 +44,7 @@ set TECH(tap_bottom_cell) BOUNDARY_NTAPBWP20P90LVT
 set TECH(tap_top_cell)    BOUNDARY_PTAPBWP20P90LVT
 
 set TECH(fp_flip)      s
-set TECH(fp_first_row) mx
+set TECH(fp_first_row) r0
 
 set TECH(tie_cells) {TIEHBWP16P90 TIELBWP16P90}
 
@@ -81,7 +84,7 @@ set TECH(filler_cells) {
     FILL*BWP16P90 FILL*BWP16P90LVT FILL*BWP20P90 FILL*BWP20P90LVT
 }
 
-set TECH(lvs_exclude_cells) {FILL*BWP16P90 FILL*BWP16P90LVT FILL*BWP20P90 FILL*BWP20P90LVT}
+set TECH(lvs_exclude_cells) {FILL*BWP16P90 FILL*BWP16P90LVT FILL*BWP20P90 FILL*BWP20P90LVT PFILLER* PCORNER}
 
 set TECH(gds_unit)          1000
 set TECH(pr_boundary_layer) 108.250
@@ -91,4 +94,66 @@ set TECH(lvs_nobox_cells)   {BOUNDARY_* FILL* TAPCELL*}
 
 set TECH(preflight_required_cells) {
     CKMUX2D8BWP16P90 CKLNQD1BWP16P90LVT
+}
+
+set TECH(chip_pg_mesh_top) {
+    {M10 2.7  9.216 pll  {VDD 6.714 VSS 2.106} M9 M10}
+    {M11 7.2  20.0  pll  {VSS 18.94 VDD 8.94}  M10 M11}
+}
+set TECH(chip_pg_mesh_low) {
+    {M9  0.45 14.4  core {VDD 9.6 VSS 10.95}   M1 M10}
+}
+set TECH(pg_rail_via_range) {M1 M2}
+
+set TECH(io_pad_depth)    49.968
+set TECH(io_corner_size)  78.864
+set TECH(io_corner_cell)  PCORNER
+set TECH(io_signal_cell)  PDCDG
+set TECH(io_core_cell)    PVDD1CDGM
+set TECH(io_post_cell)    PVDD2CDGM
+set TECH(io_filler_cells) {PFILLER10080 PFILLER01008 PFILLER00048 PFILLER00001}
+set TECH(io_ring_cells)   {PDCDG_* PVDD1CDGM_* PVDD2CDGM_* PCORNER PFILLER* PRCUT_*}
+set TECH(io_side) {
+    bottom {_V r0   my   r0}
+    right  {_H r90  my90 r90}
+    top    {_V r180 mx   r180}
+    left   {_H r270 mx90 r270}
+}
+set TECH(io_corner_orient) {bl r0 br my tr r180 tl mx}
+set TECH(io_grid)          {0.09 0.576}
+
+set TECH(bump_cell)       PAD80APB_LF_BU
+set TECH(bump_size)       84.0
+set TECH(bump_pitch)      214.0
+set TECH(bump_rv_layer)   RV
+set TECH(ap_layer)        AP
+set TECH(ap_below_layer)  M11
+set TECH(ap_route_width)  10
+set TECH(ap_route_style)  45DegreeRoute
+set TECH(ap_pg_half)      {106.0 52.0}
+set TECH(ap_pg_stripes) {
+    h 24 -13
+    h 24 13
+    h 12 -46
+    h 12 46
+    v 4  -20
+    v 4  20
+}
+
+set TECH(pll_cell)        N16ADFP_PLL
+set TECH(pll_orient)      r180
+set TECH(pll_halo)        {10.08 10.368}
+set TECH(pll_pg_islands) {
+    AVDD {-3.96 -4.77 119.34 80.73}   {-1.26 -2.07 115.74 78.93}
+    DVDD {-3.96 188.73 119.34 296.73} {-1.26 191.43 115.74 294.93}
+}
+set TECH(pll_pg_via_strip)  {0.0 0.0 5.0 360.0}
+set TECH(pll_pg_via_layers) {M10 M3}
+set TECH(pll_pg_via_swaps)      {VIA7 VIA78_4cut VIA8 VIA89_4cut}
+set TECH(pll_pg_via_swap_names) {VIAGEN78_2 VIA78_4cut VIAGEN89_2 VIA89_4cut}
+set TECH(pll_pg_bumps) {
+    AVDD {9.3 27.684}
+    DVDD {9.3 241.684}
+    VSS  {116.3 134.684}
+    VSS  {116.3 348.684}
 }

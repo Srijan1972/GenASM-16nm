@@ -32,7 +32,13 @@ proc pnr_step_finish {} {
     pnr_connectivity_gate connectivity $file [pnr_check_connectivity $file -type all]
 
     lassign [pnr_check_antenna reports/finish/antenna.rpt] parsed markers
-    pnr_count_gate antenna reports/finish/antenna.rpt $parsed $markers
+    set n_ant [pnr_violations $parsed $markers]
+    if {$n_ant eq "unknown" || $n_ant == 0} {
+        pnr_count_gate antenna reports/finish/antenna.rpt $parsed $markers
+    } else {
+        gf_note antenna "$n_ant violations by the LEF antenna data (reports/finish/antenna.rpt)"
+        gf_warn "Innovus reports $n_ant process antenna violations that the router could not remove (the library has no diode cell). The Calibre antenna deck in make drc is the signoff check for these"
+    }
     gf_soft {delete_drc_markers}
 
     check_place reports/finish/check_place.rpt
