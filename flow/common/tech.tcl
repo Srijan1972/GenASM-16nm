@@ -34,8 +34,14 @@ set TECH(endcap) {
     right_bottom_edge  FILL3BWP20P90LVT
 }
 
-set TECH(tap_cell)     TAPCELLBWP20P90LVT
-set TECH(tap_interval) 50.76
+set TECH(tap_cell)        TAPCELLBWP20P90LVT
+set TECH(tap_interval)    50.76
+set TECH(tap_rule)        50.76
+set TECH(tap_bottom_cell) BOUNDARY_NTAPBWP20P90LVT
+set TECH(tap_top_cell)    BOUNDARY_PTAPBWP20P90LVT
+
+set TECH(fp_flip)      s
+set TECH(fp_first_row) mx
 
 set TECH(tie_cells) {TIEHBWP16P90 TIELBWP16P90}
 
@@ -76,6 +82,12 @@ set TECH(filler_cells) {
 }
 
 set TECH(lvs_exclude_cells) {FILL*BWP16P90 FILL*BWP16P90LVT FILL*BWP20P90 FILL*BWP20P90LVT}
+
+set TECH(gds_unit)          1000
+set TECH(pr_boundary_layer) 108.250
+set TECH(lab_lvs_runset)    $ADFP_LAB/Work/top/03_signoff/03_pv/02_lvs/scr/runset.cmd
+set TECH(lvs_box_drop)      {BoomTile}
+set TECH(lvs_nobox_cells)   {BOUNDARY_* FILL* TAPCELL*}
 
 set TECH(preflight_required_cells) {
     CKMUX2D8BWP16P90 CKLNQD1BWP16P90LVT

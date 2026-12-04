@@ -18,10 +18,10 @@ proc pnr_step_export {} {
     foreach key $CFG(gds_merge) {
         lappend merge $PDK($key)
     }
-    set dbu [gf_lef_dbu $PDK(tech_lef)]
+    set dbu $TECH(gds_unit)
     set cmd [list write_stream -mode ALL -format stream -map_file $PDK(gds_map) -merge $merge]
     gf_try [concat $cmd [list -unit $dbu outputs/$top.gds.gz]] [concat $cmd [list -units $dbu outputs/$top.gds.gz]]
-    gf_gate gds_written [file exists outputs/$top.gds.gz] "outputs/$top.gds.gz, $dbu database units per micron"
+    gf_gate gds_written [file exists outputs/$top.gds.gz] "outputs/$top.gds.gz, $dbu units per micron (LEF database: [gf_lef_dbu $PDK(tech_lef)])"
 
     gf_soft {write_sdc > outputs/$top.pnr.sdc}
 }

@@ -327,6 +327,8 @@ foreach {attr cells} $TECH(endcap) {
     foreach c $cells { lappend single "endcap $attr" $c }
 }
 lappend single "well tap" $TECH(tap_cell)
+lappend single "endcap bottom tap" $TECH(tap_bottom_cell)
+lappend single "endcap top tap" $TECH(tap_top_cell)
 foreach c $TECH(cts_inverters) { lappend single "CTS inverter" $c }
 foreach c $TECH(preflight_required_cells) { lappend single "instantiated in RTL" $c }
 set bad 0
@@ -478,7 +480,7 @@ if {!$CFG(chip) && $site_w > 0} {
     }
     set rows [expr {round($core_h / $site_h)}]
     if {$ok} { pf_ok "die $die_w x $die_h, core [format %.3f $core_w] x [format %.3f $core_h], $rows rows" }
-    if {$rows % 2 == 0} { pf_warn "even number of rows ($rows): check the top-row boundary cell type" }
+    if {$rows % 2 != 0} { pf_fail "odd number of rows ($rows): with the first row flipped the core needs an even row count so that both outer edges are the same kind; change CFG(fp_margin) by one row" }
     set boxes {}
     set halo $CFG(macro_halo)
     set macro_area 0.0
