@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0 (draft; frozen once Srijan approves, M0 task L-2) |
+| Version | 1.0, frozen 2026-11-28 (approved by Srijan, M0 task L-2). Changes need a `docs/decisions.md` entry |
 | Owner | Lixuan |
 | Written by | `genasm_dump`, `genasm_filter_dump` (`model/genasm_dump/`, built by `make model`) |
 | Read by | `model/tools/genasm_dumpfile.py` (reference parser), `check_dump.py`, `dump2hex.py`, the testbenches |

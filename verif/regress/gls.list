@@ -1,0 +1,14 @@
+# Gate-level regression: `make gls MS=m0 DESIGN=<design>` (flow/gls/run.sh).
+# One line per test:
+#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset pin path>
+# The test's own testbench is reused; its RTL is replaced by the routed netlist of <design>.
+# The reset pin (active low) lets the flow tell timing violations during reset from real ones.
+pc0_core  pc0_core          tb.dut    tb.rst_n
+
+# pc_top: enabled when the routed pc_top netlist exists (task H-8). pc_fill_checksum in PLL
+# mode is the at-speed check of the SRAM paths.
+# pc_top    pc_smoke          tb.h.dut  tb.h.rst_n
+# pc_top    pc_sram           tb.h.dut  tb.h.rst_n
+# pc_top    pc_fill_checksum  tb.h.dut  tb.h.rst_n
+# pc_top    pc_clock          tb.h.dut  tb.h.rst_n
+# pc_top    pc_reset          tb.h.dut  tb.h.rst_n

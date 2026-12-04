@@ -1,0 +1,2 @@
+# Select the behavioral models inside the SRAM wrappers.
++define+GENASM_SRAM_BEHAV

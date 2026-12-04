@@ -4,7 +4,8 @@
 #
 # A test is a directory verif/unit/<name>/ or verif/chip/<name>/ with
 #   files.f     xrun file list (paths start with $GENASM_ROOT); the top module is `tb`
-#   tb_*.sv     the testbench; it must print "TEST PASSED" or "TEST FAILED" (genasm_tb_pkg::tb_finish)
+#   tb_*.sv     the testbench; it must print "TEST PASSED" or "TEST FAILED" (genasm_tb_pkg::tb_finish).
+#               A variant of a test (e.g. sram_wrap_behav) lists another test's testbench in files.f
 #   prep.sh     optional: runs first, in the run directory (e.g. to generate vectors)
 #   xrun.args   optional: extra xrun arguments, one per line
 # It runs in runs/$MS/sim/<name>/; the log is xrun.log there. WAVES=1 records waves.shm.
@@ -33,8 +34,8 @@ if [ -z "$test_dir" ]; then
     echo "run_sim: no test '$TEST' in verif/unit/ or verif/chip/"
     exit 2
 fi
-if [ ! -f "$test_dir/files.f" ] || ! ls "$test_dir"/tb_*.sv > /dev/null 2>&1; then
-    echo "run_sim: ${test_dir#"$GENASM_ROOT"/} needs files.f and tb_*.sv"
+if [ ! -f "$test_dir/files.f" ]; then
+    echo "run_sim: ${test_dir#"$GENASM_ROOT"/} needs files.f"
     exit 2
 fi
 

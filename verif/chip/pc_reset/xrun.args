@@ -1,0 +1,2 @@
+# PLL model: 3 us lock time instead of 200 us (docs/spec/spec.md section 6.2).
+-defparam tb.h.dut.u_clk_rst_gen.u_pll.PseudoMode=1

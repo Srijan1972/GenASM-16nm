@@ -4,14 +4,14 @@ One entry per decision that constrains more than one person's work. Append new e
 rewrite an accepted one. Supersede it with a new entry instead. Status: **proposed** →
 **accepted** (by all three at a sync meeting) → **superseded by D-xxx**.
 
-Every entry below is **proposed** and gets ratified or changed at the M0 kickoff (task E-2 in
-[milestones/M0.md](milestones/M0.md)). The evidence for each is in the execution plan
+D-001…D-009 were accepted on 2026-11-28 (task E-2 in [milestones/M0.md](milestones/M0.md)).
+From now on they change only through a new entry that supersedes them. The evidence for each is in the execution plan
 ([plan/GenASM_N16_Execution_Plan.pdf](plan/GenASM_N16_Execution_Plan.pdf)), sections 6 and 7.
 
 ---
 
 ### D-001  SRAM macro map
-**Status:** proposed  **Owner:** Srijan, Haseeb
+**Status:** accepted 2026-11-28  **Owner:** Srijan, Haseeb
 - TB-SRAM: 3 × `TS1N16ADFPCLLLVTA128X64M4SWSHOD` per PE (M, I, D; 64 of 128 rows used), 192 total.
   The PDK has no SRAM compiler, and the 64-bit macro width means write bandwidth (192 bits per
   PE per cycle) sets the count.
@@ -22,14 +22,14 @@ Every entry below is **proposed** and gets ratified or changed at the M0 kickoff
   `PUDELAY` unconnected.
 
 ### D-002  Reset style
-**Status:** proposed  **Owner:** Srijan
+**Status:** accepted 2026-11-28  **Owner:** Srijan
 - The library has no asynchronous-**set** flip-flops (only DFCNQ/DFCNQN async clear). Genus
   fails with MAP-2 on an async reset to 1 (seen in a smoke test).
 - Datapath registers (R, oldR, bitvectors that reset to all ones) use a **synchronous** reset.
 - Control registers that reset to 0 may use async assert / sync deassert through `reset_sync`.
 
 ### D-003  Clocking
-**Status:** proposed  **Owner:** Srijan
+**Status:** accepted 2026-11-28  **Owner:** Srijan
 - `clk_core`: from `N16ADFP_PLL`. FREF = FIN/(R+1), FVCO = FREF·2(F+1) (must be 1486.5–3027 MHz),
   FOUT = FVCO/((1+OD0)(1+OD1)(1+OD2)). With a 25 MHz pad reference: **R = 0, F = 39,
   OD = 3'b001 → FVCO = 2 GHz, FOUT = 1 GHz**. A CKMUX2 selects the pad clock instead (bypass) for
@@ -41,7 +41,7 @@ Every entry below is **proposed** and gets ratified or changed at the M0 kickoff
   groups asynchronous.
 
 ### D-004  Signoff corners
-**Status:** proposed  **Owner:** Haseeb
+**Status:** accepted 2026-11-28  **Owner:** Haseeb
 | View | Library corner (`env/pdk.tcl` name) | RC | Use |
 |---|---|---|---|
 | `setup_ssm40` | `ss0p72vm40c` | cworst | setup (TSMC Lab's setup view) |
@@ -51,33 +51,36 @@ Every entry below is **proposed** and gets ratified or changed at the M0 kickoff
 | `typ_tt25`    | `tt0p8v25c`   | cworst | power reporting only (no typical RC file exists) |
 
 ### D-005  Tool per stage
-**Status:** proposed  **Owner:** All
+**Status:** accepted 2026-11-28  **Owner:** All
 Xcelium (sim, GLS) · Genus (synthesis) · Innovus **Stylus** (P&R) · Conformal (LEC) · Quantus
 (extraction) · Tempus (STA) · Voltus (power) · Calibre (fill, DRC, antenna, LVS). DC, PrimeTime,
 VCS and Pegasus are installed and stay reference/fallback only, so scripts don't fork.
 
 ### D-006  SRAM models in simulation
-**Status:** proposed  **Owner:** Srijan, Lixuan
+**Status:** accepted 2026-11-28  **Owner:** Srijan, Lixuan
 The wrappers instantiate the real TSMC macro in RTL simulation and in synthesis, so there is one
 code path. RTL sim compiles `N16ADFP_SRAM_100a.v` with `+define+TSMC_CM_UNIT_DELAY+TSMC_CM_NO_WARNING`.
 A behavioral model selected by `` `define GENASM_SRAM_BEHAV `` exists only for speed and must
 match the TSMC model in `verif/unit/sram_wrap` (task L-6).
 
 ### D-007  Upstream GenASM code
-**Status:** proposed  **Owner:** Lixuan
+**Status:** accepted 2026-11-28  **Owner:** Lixuan
 `model/genasm` is a git submodule of `github.com/CMU-SAFARI/GenASM`, pinned at `ec48f8d`
 (identical to the copy we started from). Never edit it. All instrumentation lives in
 `model/genasm_dump/`.
 
 ### D-008  SPI protocol (pipe-cleaner and M1 configuration)
-**Status:** proposed  **Owner:** Srijan
+**Status:** accepted 2026-11-28  **Owner:** Srijan
 Start from our ECE 9433 Lab 2 subordinate: SPI mode 0, MSB first, 44-bit message
 `{op[1:0], addr[9:0], data[31:0]}`, `op = 2'b10` read and `2'b11` write. The CDC to `clk_core`
 changes the read timing: read data comes back in the **next** transaction. Srijan documents the
 exact protocol in `docs/spec/spec.md` §3.
 
-### D-009  Hand-off storage
-**Status:** proposed  **Owner:** Srijan (S-1)
-GDS/OASIS, routed netlists, SDF and SPEF that someone else needs go to
-`/home/sg9109/genasm_share/<ms>/<date>_<what>/` (ACL-shared to ak13118 and lx2349) with a
-one-line `README` saying which commit produced them. Never commit them to git.
+### D-009  Hand-offs between members
+**Status:** accepted 2026-11-28  **Owner:** Srijan (S-1)
+Tool outputs (netlists, DEF, SPEF, SDF, GDS/OASIS) stay in the `runs/` of the clone that
+produced them; they are never copied between users and never committed to git. A
+hand-off is a pushed commit (or tag) whose hash the producer posts in the team chat; the receiver
+checks it out and reruns the stages they need in their own clone. For a milestone GDS, its path
+on the server and its md5 are recorded in `results/<ms>/`.
+**Why:** so that no one's work depends on files in another member's account on the server.
