@@ -3,9 +3,11 @@
 // Pad list: docs/spec/spec.md section 2.1. Signal pads only; power pads (PVDD1CDGM/PVDD2CDGM),
 // corner cells, pad fillers and bumps are added in P&R (task H-8), as in the TSMC Lab.
 //
-// Each pad's cell variant (PDCDG_H for the top/bottom sides, PDCDG_V for left/right) is one
-// parameter below, so a pad moves to another side of the ring with a one-word change. The
-// assignment is Haseeb's (spec section 7); until then every pad is PDCDG_H.
+// Each pad's cell variant (PDCDG_H for the left/right sides, PDCDG_V for top/bottom: TECH(io_side)
+// in flow/common/tech.tcl) is one parameter below, so a pad moves to another side of the ring with
+// a one-word change. The sides come from the pc_top floorplan (CFG(io_pads) in
+// flow/common/design_config.tcl): every signal pad is on the left or right side, so every pad is
+// PDCDG_H. P&R stops if a pad's variant does not match its side.
 //
 // Hierarchy names the flow relies on (SDC, simulation):
 //   u_clk_rst_gen/u_pll       N16ADFP_PLL (clock clk_pll is defined on its FOUT pin)

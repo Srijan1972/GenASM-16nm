@@ -50,9 +50,12 @@ What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 | `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | counts TBD (Haseeb, H-8, M0 day 12) |
 
 Pad tie-offs (TSMC `Lab/Design/top/rtl/IO_PAD.v`): input `I=0 OEN=1 IE=1`, read `C`;
-output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side (Haseeb decides in the
-floorplan). In `pc_top.sv` each pad has a `localparam bit H_<SIGNAL>` (1 = `_H`, 0 = `_V`), so a
-pad moves to another side with a one-word change; all are `_H` until the floorplan says otherwise.
+output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side, `_H` on the left and
+right sides and `_V` on top and bottom (`TECH(io_side)` in `flow/common/tech.tcl`). In
+`pc_top.sv` each pad has a `localparam bit H_<SIGNAL>` (1 = `_H`, 0 = `_V`), so a pad moves to
+another side with a one-word change. The M0 floorplan (`CFG(io_pads)` in
+`flow/common/design_config.tcl`) puts every signal pad on the left or right side, so all are
+`_H`; P&R stops if a pad's variant does not match its side.
 The top-level ports are `input`/`output` connected to the pads' bidirectional `PAD` pins, as in
 TSMC's `N16_ADFP.v`; Genus reports these nets as having multiple drivers, which is expected.
 
