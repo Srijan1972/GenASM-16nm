@@ -168,8 +168,26 @@ switch -- "$MS/$DESIGN" {
         }
         set CFG(bumps) [gf_bump_table $CFG(bump_origin) $CFG(bump_array) $TECH(bump_pitch) $CFG(bump_assign)]
     }
+    m0/fp_study_top {
+        # Floorplan-study netlist (S-9) for the M1/M2 macro study (H-9): 192 TS1 + 8 TS6 + PLL,
+        # no pads. Enough for `make syn`; the die and margins are placeholders (on the site/row
+        # grid, even row count) for H-9 to replace with each arrangement and its CFG(macros).
+        set CFG(top)       fp_study_top
+        set CFG(chip)      0
+        set CFG(filelist)  $CFG(root)/rtl/filelists/fp_study.f
+        set CFG(modes)     {func}
+        set CFG(sdc,func)  [list $CFG(root)/flow/syn/constraints/fp_study_top.sdc]
+
+        set CFG(pnr_setup_views) {func_setup_ssm40 func_setup_ss125}
+        set CFG(pnr_hold_views)  {func_hold_ff125 func_hold_ffm40}
+
+        set CFG(preserve_insts) {u_clk_rst_gen/u_clk_mux}
+        set CFG(macro_cells)    {TS1N16ADFPCLLLVTA128X64M4SWSHOD TS6N16ADFPCLLLVTA128X64M4FWSHOD N16ADFP_PLL}
+        set CFG(fp_die)    {1500.03 1509.696}
+        set CFG(fp_margin) {6.03 5.76 6.03 6.336}
+    }
     default {
-        gf_die "design_config: unknown design '$DESIGN' for MS=$MS (m0: pc0_core, pc_top)"
+        gf_die "design_config: unknown design '$DESIGN' for MS=$MS (m0: pc0_core, pc_top, fp_study_top)"
     }
 }
 
