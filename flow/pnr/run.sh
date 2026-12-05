@@ -27,11 +27,6 @@ if [ -z "$steps" ] || [ "$active" != 2 ]; then
     exit 2
 fi
 
-if [ "$(gf_query chip)" = 1 ]; then
-    echo "[pnr] DESIGN=$DESIGN is a chip-level design (pad ring, bumps, PLL). That is task H-8 and flow/pnr does not implement it yet. Use DESIGN=pc0_core."
-    exit 2
-fi
-
 gf_stage_dir pnr
 mkdir -p dbs
 gf_preflight || exit 1

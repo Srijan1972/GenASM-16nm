@@ -464,7 +464,7 @@ if {[llength $CFG(preserve_insts)] + [llength $CFG(macros)]} {
     pf_ok "instance names in design_config.tcl checked against the RTL"
 }
 
-if {!$CFG(chip) && $site_w > 0} {
+if {$site_w > 0} {
     pf_head "Floorplan"
     lassign $CFG(fp_die) die_w die_h
     lassign $CFG(fp_margin) ml mb mr mt
@@ -482,34 +482,34 @@ if {!$CFG(chip) && $site_w > 0} {
     if {$ok} { pf_ok "die $die_w x $die_h, core [format %.3f $core_w] x [format %.3f $core_h], $rows rows" }
     if {$rows % 2 != 0} { pf_fail "odd number of rows ($rows): with the first row flipped the core needs an even row count so that both outer edges are the same kind; change CFG(fp_margin) by one row" }
     set boxes {}
-    set halo $CFG(macro_halo)
     set macro_area 0.0
     foreach m $CFG(macros) {
         lassign $m inst cell x y orient
         if {![info exists LEFMACRO($cell)]} continue
         lassign [dict get $LEFMACRO($cell) size] w h
+        lassign [gf_macro_halo $inst] hx hy
         if {[string tolower $orient] ni {r0 r180 mx my}} {
             pf_fail "$inst: orientation $orient rotates the macro; FinFET macros allow r0, r180, mx, my"
         }
         set x2 [expr {$x + $w}]
         set y2 [expr {$y + $h}]
         set mok 1
-        if {$x - $halo < $ml - 1e-6 || $y - $halo < $mb - 1e-6 ||
-            $x2 + $halo > $die_w - $mr + 1e-6 || $y2 + $halo > $die_h - $mt + 1e-6} {
-            pf_fail "$inst ($w x $h at $x $y) plus its $halo halo does not fit in the core"
+        if {$x - $hx < $ml - 1e-6 || $y - $hy < $mb - 1e-6 ||
+            $x2 + $hx > $die_w - $mr + 1e-6 || $y2 + $hy > $die_h - $mt + 1e-6} {
+            pf_fail "$inst ($w x $h at $x $y) plus its $hx $hy halo does not fit in the core"
             set mok 0
         }
         if {![pf_multiple [expr {$x - $ml}] $site_w]} { pf_fail "$inst: x $x is not on the site grid ($site_w from the core edge)"; set mok 0 }
         if {![pf_multiple [expr {$y - $mb}] $site_h]} { pf_fail "$inst: y $y is not on the row grid ($site_h from the core edge)"; set mok 0 }
         foreach b $boxes {
             lassign $b oi ox1 oy1 ox2 oy2
-            if {$x - $halo < $ox2 + $halo && $x2 + $halo > $ox1 - $halo && $y - $halo < $oy2 + $halo && $y2 + $halo > $oy1 - $halo} {
+            if {$x - $hx < $ox2 && $x2 + $hx > $ox1 && $y - $hy < $oy2 && $y2 + $hy > $oy1} {
                 pf_fail "$inst overlaps $oi (including halos)"
                 set mok 0
             }
         }
-        lappend boxes [list $inst $x $y $x2 $y2]
-        set macro_area [expr {$macro_area + ($w + 2 * $halo) * ($h + 2 * $halo)}]
+        lappend boxes [list $inst [expr {$x - $hx}] [expr {$y - $hy}] [expr {$x2 + $hx}] [expr {$y2 + $hy}]]
+        set macro_area [expr {$macro_area + ($w + 2 * $hx) * ($h + 2 * $hy)}]
         if {$mok} {
             pf_ok [format "%s at (%s, %s): channels left %.2f right %.2f bottom %.2f top %.2f" $inst $x $y \
                 [expr {$x - $ml}] [expr {$die_w - $mr - $x2}] [expr {$y - $mb}] [expr {$die_h - $mt - $y2}]]
@@ -517,8 +517,135 @@ if {!$CFG(chip) && $site_w > 0} {
     }
     pf_info [format "core area %.0f um2, macros with halo %.0f um2, left for cells %.0f um2" \
         [expr {$core_w * $core_h}] $macro_area [expr {$core_w * $core_h - $macro_area}]]
-} elseif {$CFG(chip)} {
-    pf_info "chip-level floorplan checks are added with task H-8"
+}
+
+if {$CFG(chip)} {
+    pf_head "Pad ring and bumps"
+    lassign $CFG(fp_die) die_w die_h
+    set depth $TECH(io_pad_depth)
+    set corner $TECH(io_corner_size)
+    set need [list $TECH(io_corner_cell) $TECH(bump_cell)]
+    foreach c $TECH(io_filler_cells) { lappend need $c }
+    foreach base [list $TECH(io_signal_cell) $TECH(io_core_cell) $TECH(io_post_cell)] {
+        lappend need ${base}_H ${base}_V
+    }
+    set ok 1
+    foreach c $need {
+        if {![info exists LEFMACRO($c)]} {
+            pf_fail "pad ring cell '$c' not in the LEFs"
+            set ok 0
+        }
+    }
+    if {$ok} {
+        pf_ok "[llength $need] pad ring and bump cells found"
+        lassign [dict get $LEFMACRO($TECH(io_corner_cell)) size] w h
+        if {abs($w - $corner) > 1e-6 || abs($h - $corner) > 1e-6} {
+            pf_fail "$TECH(io_corner_cell) is $w x $h, TECH(io_corner_size) says $corner"
+        }
+        lassign [dict get $LEFMACRO($TECH(bump_cell)) size] w h
+        if {abs($w - $TECH(bump_size)) > 1e-6 || abs($h - $TECH(bump_size)) > 1e-6} {
+            pf_fail "$TECH(bump_cell) is $w x $h, TECH(bump_size) says $TECH(bump_size)"
+        }
+        lassign $TECH(io_grid) gx gy
+        array unset side_boxes
+        array set side_boxes {}
+        set pad_ports {}
+        foreach pad $CFG(io_pads) {
+            lassign $pad side kind name pos
+            if {![dict exists $TECH(io_side) $side]} {
+                pf_fail "pad $name: unknown side '$side'"
+                continue
+            }
+            set suffix [lindex [dict get $TECH(io_side) $side] 0]
+            switch -- $kind {
+                signal { set cell $TECH(io_signal_cell)$suffix; lappend pad_ports $name }
+                core   { set cell $TECH(io_core_cell)$suffix }
+                post   { set cell $TECH(io_post_cell)$suffix }
+                default { pf_fail "pad $name: unknown kind '$kind'"; continue }
+            }
+            lassign [dict get $LEFMACRO($cell) size] w h
+            if {abs($h - $depth) > 1e-6} {
+                pf_fail "$cell is $h deep, TECH(io_pad_depth) says $depth"
+            }
+            set len [expr {$side in {bottom top} ? $die_w : $die_h}]
+            set grid [expr {$side in {bottom top} ? $gx : $gy}]
+            if {![pf_multiple $pos $grid]} {
+                pf_fail "pad $name ($side): position $pos is not a multiple of $grid"
+            }
+            if {$pos < $corner - 1e-6 || $pos + $w > $len - $corner + 1e-6} {
+                pf_fail "pad $name ($side): $pos to [expr {$pos + $w}] runs into a corner cell ($corner from each end of $len)"
+            }
+            if {[info exists side_boxes($side)]} {
+                foreach b $side_boxes($side) {
+                    lassign $b on o1 o2
+                    if {$pos < $o2 - 1e-6 && $pos + $w > $o1 + 1e-6} {
+                        pf_fail "pad $name overlaps pad $on on the $side side"
+                    }
+                }
+            }
+            lappend side_boxes($side) [list $name $pos [expr {$pos + $w}]]
+            if {$kind eq "signal"} {
+                if {![regexp "(input|output|inout)\\s+(wire\\s+|logic\\s+)?$name\\M" $rtl_text]} {
+                    pf_fail "pad $name: no port of that name in the RTL"
+                }
+                if {$suffix eq "_H"} { set hv 1 } else { set hv 0 }
+                set param H_[string toupper $name]
+                if {[regexp "$param\\s*=\\s*1'b(\[01\])" $rtl_text -> val] && $val != $hv} {
+                    pf_fail "pad $name is on the $side side, which takes $cell, but the RTL has $param = 1'b$val"
+                }
+            }
+        }
+        pf_ok "[llength $CFG(io_pads)] pads: [llength $pad_ports] signal, [expr {[llength $CFG(io_pads)] - [llength $pad_ports]}] supply"
+
+        set half [expr {$TECH(bump_size) / 2.0}]
+        set pg [concat $CFG(power_nets) $CFG(ground_nets)]
+        set bump_ports {}
+        set mesh_at {}
+        foreach b $CFG(bumps) {
+            lassign $b name x y role net
+            if {$x - $half < 0 || $y - $half < 0 || $x + $half > $die_w || $y + $half > $die_h} {
+                pf_fail "bump $name at ($x $y) is not inside the die"
+            }
+            if {$role eq "pad" && [lsearch -exact $pg $net] < 0} {
+                lappend bump_ports $net
+            }
+            if {$role eq "mesh"} {
+                if {[lsearch -exact $pg $net] < 0} {
+                    pf_fail "bump $name: mesh bumps take a power or ground net, not '$net'"
+                }
+                lappend mesh_at "$net [format %.3f $x] [format %.3f $y]"
+            }
+        }
+        if {[lsort $bump_ports] ne [lsort $pad_ports]} {
+            pf_fail "signal pads ([lsort $pad_ports]) and signal bumps ([lsort $bump_ports]) do not match one to one"
+        } else {
+            pf_ok "[llength $CFG(bumps)] bumps; every signal pad has one bump"
+        }
+        foreach net $pg {
+            set n 0
+            foreach b $CFG(bumps) {
+                if {[lindex $b 4] eq $net} { incr n }
+            }
+            if {$n == 0} { pf_fail "no bump carries $net" }
+        }
+        foreach m $CFG(macros) {
+            lassign $m inst cell x y orient
+            if {$inst ne $CFG(pll_inst)} continue
+            if {[string tolower $orient] ne $TECH(pll_orient)} {
+                pf_fail "the PLL is placed $orient; the supply hookup in TECH(pll_pg_*) is written for $TECH(pll_orient)"
+            }
+            set pll_ok 1
+            foreach {net rel} $TECH(pll_pg_bumps) {
+                lassign $rel rx ry
+                set want "$net [format %.3f [expr {$x + $rx}]] [format %.3f [expr {$y + $ry}]]"
+                if {[lsearch -exact $mesh_at $want] < 0} {
+                    pf_fail "the PLL supply hookup needs a mesh bump '$want' (TECH(pll_pg_bumps) relative to the PLL at $x $y)"
+                    set pll_ok 0
+                }
+            }
+            if {$pll_ok} { pf_ok "PLL supply bumps sit where TECH(pll_pg_bumps) expects them" }
+        }
+    }
 }
 
 if {$TECH(lab_common_enable) && [file readable $TECH(lab_common_file)]} {

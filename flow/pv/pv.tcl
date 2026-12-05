@@ -264,6 +264,13 @@ proc pv_report_fill {} {
             gf_note fill_${kind}_results "[dict get $res total] results in the fill deck's summary"
         }
     }
+    if {[llength $CFG(io_pads)]} {
+        set moved ""
+        if {[file readable logs/fill_seam.log]} {
+            regexp {PV_INFO: (\d+) fill cells moved in total} [pv_read logs/fill_seam.log] -> moved
+        }
+        gf_gate corner_fill_checked [expr {$moved ne ""}] "logs/fill_seam.log"
+    }
     gf_gate filled_layout [pv_has_file outputs/$top.filled.oas.gz] "outputs/$top.filled.oas.gz"
     if {[file readable logs/dummy_merge.log] && [regexp {PV_INFO: (\d+) dummy layouts merged} [pv_read logs/dummy_merge.log] -> n]} {
         if {$n < 2} {

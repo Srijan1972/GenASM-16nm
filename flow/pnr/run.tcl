@@ -1,5 +1,6 @@
 source [file join $::env(GENASM_ROOT) flow common setup.tcl]
 source [file join $::env(GENASM_ROOT) flow pnr pnr_procs.tcl]
+source [file join $::env(GENASM_ROOT) flow pnr chip_procs.tcl]
 foreach step {init floorplan power place cts route finish export} {
     source [file join $::env(GENASM_ROOT) flow pnr steps $step.tcl]
 }
@@ -7,9 +8,6 @@ foreach step {init floorplan power place cts route finish export} {
 proc pnr_main {} {
     global CFG
 
-    if {$CFG(chip)} {
-        gf_die "DESIGN=$CFG(design) is a chip-level design (pad ring, bumps, PLL): that is task H-8 and is not implemented in flow/pnr yet. Use DESIGN=pc0_core."
-    }
     set steps [gf_env PNR_STEPS "init floorplan power place cts route finish export"]
     set prev  [gf_env PNR_PREV ""]
     file mkdir dbs reports outputs
