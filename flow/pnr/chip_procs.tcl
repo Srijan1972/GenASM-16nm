@@ -125,6 +125,23 @@ proc chip_io {} {
     }
     gf_gate io_pads_placed [expr {[llength $bad] == 0}] "[llength $placed] pads and 4 corners; misplaced: [join $bad {; }]"
 
+    set fw $TECH(io_corner_filler_width)
+    set off {}
+    foreach {key orient} $TECH(io_corner_filler_orient) {
+        set iname pad_cfill_$key
+        chip_new_inst $iname $TECH(io_corner_filler)
+        set x [expr {[string index $key 1] eq "l" ? 0.0 : $dw - $d}]
+        set y [expr {[string index $key 0] eq "b" ? $c : $dh - $c - $fw}]
+        chip_place $iname $x $y $orient
+        lassign [pnr_rect [get_db [get_db insts $iname] .bbox]] x1 y1 x2 y2
+        if {abs($x1 - $x) > 0.002 || abs($y1 - $y) > 0.002 || abs($x2 - $x - $d) > 0.002 || abs($y2 - $y - $fw) > 0.002} {
+            lappend off "$iname at ($x1 $y1 $x2 $y2)"
+        }
+        gf_note "pad_cfill_$key" "$TECH(io_corner_filler) at [chip_rect $x1 $y1 $x2 $y2] [get_db [get_db insts $iname] .orient]"
+    }
+    gf_gate io_corner_fillers [expr {[llength $off] == 0}] "one $TECH(io_corner_filler) against each corner in the left and right columns, turned so the same cell edge faces every corner; misplaced: [join $off {; }]"
+    pnr_connect_pg
+
     set n_before [llength [get_db insts]]
     foreach {side spec} $TECH(io_side) {
         lassign $spec suffix o_sig o_post o_fill

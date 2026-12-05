@@ -52,6 +52,14 @@ set_max_delay 10.0 -ignore_clock_latency \
     -from [get_cells -hierarchical resp_hold_reg*] \
     -to   [get_ports spi_miso]
 
+set_false_path -hold -to [get_cells -hierarchical *_sync_q1_reg*]
+set_false_path -hold \
+    -from [get_cells -hierarchical hold_*_reg*] \
+    -to   [get_cells -hierarchical cap_*_reg*]
+set_false_path -hold \
+    -from [get_cells -hierarchical resp_hold_reg*] \
+    -to   [get_ports spi_miso]
+
 # ---------------------------------------------------------------- static and monitor pins
 # Straps and reset: change only while the chip is idle. rst_n resets the SPI logic directly and
 # the core through reset_sync (whose first stage is covered above).

@@ -121,6 +121,12 @@ set TECH(io_side) {
 }
 set TECH(io_corner_orient) {bl r0 br my tr r180 tl mx}
 set TECH(io_grid)          {0.09 0.576}
+set TECH(fill_seam_cells)  {*Cell3WiIMP}
+set TECH(fill_seam_gap)    0.672
+set TECH(fill_seam_reach)  0.672
+set TECH(io_corner_filler)        PFILLER10080
+set TECH(io_corner_filler_width)  10.08
+set TECH(io_corner_filler_orient) {bl mx90 br r90 tr my90 tl r270}
 
 set TECH(bump_cell)       PAD80APB_LF_BU
 set TECH(bump_size)       84.0

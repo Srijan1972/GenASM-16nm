@@ -51,6 +51,21 @@ RUNSET
     export PV_OUT="$WORK/outputs/$TOP.dummy_$kind.oas.gz"
     pv_drv "$PV_DIR/drv_tooas.tcl" "$WORK/logs/tooas_$kind.log"
     [ -e "$PV_OUT" ] || pv_die "calibredrv did not write ${PV_OUT#"$GENASM_ROOT"/}"
+    if [ "$kind" = feol ] && [ -n "$(gf_query io_pads)" ]; then
+        dummy="$PV_OUT"
+        export PV_IN="$dummy"
+        export PV_OUT="$WORK/work/$kind/seam.oas.gz"
+        export PV_SEAM_CORNER="$(tclsh "$PV_DIR/pv.tcl" tech io_corner_size)"
+        export PV_SEAM_DEPTH="$(tclsh "$PV_DIR/pv.tcl" tech io_pad_depth)"
+        export PV_SEAM_CELLS="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_cells)"
+        export PV_SEAM_GAP="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_gap)"
+        export PV_SEAM_REACH="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_reach)"
+        pv_drv "$PV_DIR/drv_fill_seam.tcl" "$WORK/logs/fill_seam.log"
+        [ -s "$PV_OUT" ] || pv_die "calibredrv did not write ${PV_OUT#"$GENASM_ROOT"/}"
+        cp -f "$dummy" "$WORK/work/$kind/before_seam.oas.gz"
+        mv -f "$PV_OUT" "$dummy"
+        export PV_OUT="$dummy"
+    fi
     dummies="$dummies $PV_OUT"
 done
 
