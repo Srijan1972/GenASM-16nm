@@ -171,6 +171,9 @@ SDC (`flow/syn/constraints/`): `pc_top.sdc` plus one mode file. Clocks `ref_clk`
 `clk_pll` (1.0 ns, on `u_pll/FOUT`) and `spi_sclk` (40 ns, port), declared asynchronous with
 `set_clock_groups -asynchronous -allow_paths`. **`-allow_paths` is required:** without it the
 clock groups are false paths, which override the `set_max_delay` limits on the crossings below.
+The crossings that have a `set_max_delay` in §6.3 also have `set_false_path -hold` (D-011): hold
+between asynchronous clocks has no meaning, and checking it would make hold fixing insert delay
+cells on the crossings. Any other path between the clocks is still checked for setup and hold.
 Mode `func` (`pc_top_func.sdc`) sets `u_clk_mux/S` to 0, mode `bypass` (`pc_top_bypass.sdc`) to 1.
 The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_timing`) so that
 `ref_clk` does not propagate as a clock into the lock synchronizer and the core reset.
