@@ -1,14 +1,19 @@
 # Gate-level regression: `make gls MS=m0 DESIGN=<design>` (flow/gls/run.sh).
 # One line per test:
-#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset pin path>
+#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset expression>
 # The test's own testbench is reused; its RTL is replaced by the routed netlist of <design>.
-# The reset pin (active low) lets the flow tell timing violations during reset from real ones.
+# The reset expression is 0 while the design is held in reset and 1 in operation. It is a
+# Verilog expression over testbench signals, written without spaces: the reset pin, or a
+# combination of pins when the chip also resets its core by other means. It lets the flow tell
+# timing violations during reset from real ones (flow/gls/gls_result.py).
 pc0_core  pc0_core          tb.dut    tb.rst_n
 
-# pc_top: enabled when the routed pc_top netlist exists (task H-8). pc_fill_checksum in PLL
-# mode is the at-speed check of the SRAM paths.
-# pc_top    pc_smoke          tb.h.dut  tb.h.rst_n
-# pc_top    pc_sram           tb.h.dut  tb.h.rst_n
-# pc_top    pc_fill_checksum  tb.h.dut  tb.h.rst_n
-# pc_top    pc_clock          tb.h.dut  tb.h.rst_n
-# pc_top    pc_reset          tb.h.dut  tb.h.rst_n
+# pc_top. pc_fill_checksum in PLL mode is the at-speed check of the SRAM paths.
+# The core is in reset whenever rst_n is low, and also, unless pll_bypass selects the reference
+# clock, whenever the PLL is powered down or not locked (rst_core_n, spec 6.2). The PLL output
+# can produce a runt clk_core pulse at the instant it starts or stops, which is inside that time.
+pc_top    pc_smoke          tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+pc_top    pc_sram           tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+pc_top    pc_fill_checksum  tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+pc_top    pc_clock          tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+pc_top    pc_reset          tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
