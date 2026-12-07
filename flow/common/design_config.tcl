@@ -40,6 +40,7 @@ set CFG(power_nets)     {VDD}
 set CFG(ground_nets)    {VSS}
 set CFG(gds_merge)      {stdcell_gds sram_gds}
 set CFG(lvs_ips)        {stdcell sram}
+set CFG(fp_study)       0
 
 switch -- "$MS/$DESIGN" {
     m0/pc0_core {
@@ -169,9 +170,6 @@ switch -- "$MS/$DESIGN" {
         set CFG(bumps) [gf_bump_table $CFG(bump_origin) $CFG(bump_array) $TECH(bump_pitch) $CFG(bump_assign)]
     }
     m0/fp_study_top {
-        # Floorplan-study netlist (S-9) for the M1/M2 macro study (H-9): 192 TS1 + 8 TS6 + PLL,
-        # no pads. Enough for `make syn`; the die and margins are placeholders (on the site/row
-        # grid, even row count) for H-9 to replace with each arrangement and its CFG(macros).
         set CFG(top)       fp_study_top
         set CFG(chip)      0
         set CFG(filelist)  $CFG(root)/rtl/filelists/fp_study.f
@@ -183,8 +181,29 @@ switch -- "$MS/$DESIGN" {
 
         set CFG(preserve_insts) {u_clk_rst_gen/u_clk_mux}
         set CFG(macro_cells)    {TS1N16ADFPCLLLVTA128X64M4SWSHOD TS6N16ADFPCLLLVTA128X64M4FWSHOD N16ADFP_PLL}
-        set CFG(fp_die)    {1500.03 1509.696}
-        set CFG(fp_margin) {6.03 5.76 6.03 6.336}
+        set CFG(pll_inst)       u_clk_rst_gen/u_pll
+
+        set CFG(fp_study)             1
+        set CFG(fp_study_tiles)       64
+        set CFG(fp_study_mems)        3
+        set CFG(fp_study_banks)       8
+        set CFG(fp_study_tb_cell)     TS1N16ADFPCLLLVTA128X64M4SWSHOD
+        set CFG(fp_study_dc_cell)     TS6N16ADFPCLLLVTA128X64M4FWSHOD
+        set CFG(fp_study_edge)        {10.08 10.368}
+        set CFG(fp_study_service_gap) {20.07 20.16}
+        set CFG(fp_study_bank_chan)   14.4
+        set CFG(fp_study_arrs) {
+            a {style grid  tile_cols 8  tile_rows 8 pin_chan 19.98 row_chan 14.4  service left}
+            b {style spine tile_cols 32 tile_rows 2 pin_chan 19.98 spine    60.48 service bottom}
+            c {style grid  tile_cols 8  tile_rows 8 pin_chan 14.94 row_chan 4.608 service left}
+        }
+        set CFG(fp_arr_names) [dict keys $CFG(fp_study_arrs)]
+        set CFG(fp_arr) [gf_env FP_STUDY_ARR [lindex $CFG(fp_arr_names) 0]]
+        source [file join $CFG(root) flow common fp_study.tcl]
+        set CFG(fp_info)   [gf_fp_study $CFG(fp_arr) $CFG(fp_study_arrs)]
+        set CFG(fp_die)    [dict get $CFG(fp_info) die]
+        set CFG(fp_margin) [dict get $CFG(fp_info) margin]
+        set CFG(fp_slots)  [dict get $CFG(fp_info) slots]
     }
     default {
         gf_die "design_config: unknown design '$DESIGN' for MS=$MS (m0: pc0_core, pc_top, fp_study_top)"

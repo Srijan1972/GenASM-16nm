@@ -27,7 +27,23 @@ if [ -z "$steps" ] || [ "$active" != 2 ]; then
     exit 2
 fi
 
+if [ "$(gf_query fp_study)" = 1 ]; then
+    echo "[pnr] DESIGN=$DESIGN is the floorplan-study netlist, which is not taken through P&R: run make fpstudy"
+    exit 2
+fi
 gf_stage_dir pnr
+case "$(pwd -P)/" in
+    /tmp/*)
+        if [ "${PNR_ALLOW_TMP:-0}" != 1 ]; then
+            echo "[pnr] the run directory $(pwd -P) is under /tmp."
+            echo "[pnr] On ecs04 Innovus cannot create its timing-graph backup directory there during post-route"
+            echo "[pnr] hold optimization, and the run then fails its log check after the whole flow has run."
+            echo "[pnr] Clone into your home directory instead, or set PNR_ALLOW_TMP=1 to run here anyway."
+            exit 2
+        fi
+        echo "[pnr] PNR_ALLOW_TMP=1: running under /tmp; expect 'Failed to create timing graph backup dir' in the log check"
+        ;;
+esac
 mkdir -p dbs
 gf_preflight || exit 1
 gf_need "$GENASM_ROOT/runs/$MS/syn/$DESIGN/outputs/$TOP.v" || exit 1

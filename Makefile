@@ -22,7 +22,7 @@ STAGE := bash $(ROOT)/env/run_stage.sh
 SIGNOFF_STAGES := syn pnr lec rc sta fill drc lvs
 
 .PHONY: help check-env model model-test sim regress syn pnr lec rc sta power fill drc lvs gls \
-        signoff results clean-runs
+        fpstudy signoff results clean-runs
 
 help:
 	@echo "GenASM-N16 make targets (MS=$(MS) DESIGN=$(DESIGN); override e.g. MS=m0 DESIGN=pc_top)"
@@ -36,6 +36,7 @@ help:
 	@echo "  rc | sta | power     Quantus | Tempus | Voltus"
 	@echo "  fill | drc | lvs     Calibre dummy fill | DRC + antenna | LVS"
 	@echo "  gls                  SDF-annotated gate-level simulation"
+	@echo "  fpstudy              macro floorplan study on fp_study_top (FP_ARR=a|b|c, default all)"
 	@echo "  signoff              $(SIGNOFF_STAGES), in order, stopping at the first failure"
 	@echo "  results              collect reports into results/$(MS)/"
 	@echo "  clean-runs           delete runs/$(MS)/"
@@ -78,6 +79,8 @@ drc:
 	@$(STAGE) drc     flow/pv/run_drc.sh             "H-7 (Haseeb)"
 lvs:
 	@$(STAGE) lvs     flow/pv/run_lvs.sh             "H-7 (Haseeb)"
+fpstudy:
+	@$(STAGE) fpstudy flow/pnr/run_fp_study.sh       "H-9 (Haseeb)"
 
 signoff:
 	@set -e; for s in $(SIGNOFF_STAGES); do $(MAKE) --no-print-directory $$s MS=$(MS); done
