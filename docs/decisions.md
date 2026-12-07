@@ -84,3 +84,21 @@ hand-off is a pushed commit (or tag) whose hash the producer posts in the team c
 checks it out and reruns the stages they need in their own clone. For a milestone GDS, its path
 on the server and its md5 are recorded in `results/<ms>/`.
 **Why:** so that no one's work depends on files in another member's account on the server.
+
+### D-010  Macro floorplan for M1/M2
+**Status:** reserved for task H-9  **Owner:** Haseeb
+Number kept for the floorplan-study result (`docs/milestones/M0.md`, H-9 and exit item 14).
+
+### D-011  No hold checks on clock-domain crossings
+**Status:** proposed 2026-12-05  **Owner:** Srijan, Haseeb
+- Every crossing that has a `set_max_delay -ignore_clock_latency` in the SDC also gets
+  `set_false_path -hold` on the same from/to (`flow/syn/constraints/pc_top.sdc`, section 4):
+  synchronizer first stages (`*_sync_q1_reg*`), SPI `hold_*` → `cap_*`, and `resp_hold` →
+  `spi_miso`. M1 adds the async-FIFO storage read the same way.
+- Nothing else between the asynchronous clocks gets a hold exception, so an unintended crossing
+  still fails setup or hold.
+- Amends spec v1.0 §6.1 (the SDC paragraph); `pc-v1` RTL is unchanged.
+**Why:** `set_clock_groups -asynchronous -allow_paths` (needed so that the `set_max_delay`
+limits apply, spec §6.1) leaves the crossings timed for hold against the nearest edge of the
+other clock. That relation does not exist between asynchronous clocks, and hold fixing would pad
+the crossings with delay cells for nothing. Added by Haseeb during `pc_top` signoff (70f1a64).

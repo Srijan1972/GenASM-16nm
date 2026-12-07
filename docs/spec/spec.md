@@ -50,9 +50,12 @@ What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 | `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | counts TBD (Haseeb, H-8, M0 day 12) |
 
 Pad tie-offs (TSMC `Lab/Design/top/rtl/IO_PAD.v`): input `I=0 OEN=1 IE=1`, read `C`;
-output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side (Haseeb decides in the
-floorplan). In `pc_top.sv` each pad has a `localparam bit H_<SIGNAL>` (1 = `_H`, 0 = `_V`), so a
-pad moves to another side with a one-word change; all are `_H` until the floorplan says otherwise.
+output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side, `_H` on the left and
+right sides and `_V` on top and bottom (`TECH(io_side)` in `flow/common/tech.tcl`). In
+`pc_top.sv` each pad has a `localparam bit H_<SIGNAL>` (1 = `_H`, 0 = `_V`), so a pad moves to
+another side with a one-word change. The M0 floorplan (`CFG(io_pads)` in
+`flow/common/design_config.tcl`) puts every signal pad on the left or right side, so all are
+`_H`; P&R stops if a pad's variant does not match its side.
 The top-level ports are `input`/`output` connected to the pads' bidirectional `PAD` pins, as in
 TSMC's `N16_ADFP.v`; Genus reports these nets as having multiple drivers, which is expected.
 
@@ -171,6 +174,9 @@ SDC (`flow/syn/constraints/`): `pc_top.sdc` plus one mode file. Clocks `ref_clk`
 `clk_pll` (1.0 ns, on `u_pll/FOUT`) and `spi_sclk` (40 ns, port), declared asynchronous with
 `set_clock_groups -asynchronous -allow_paths`. **`-allow_paths` is required:** without it the
 clock groups are false paths, which override the `set_max_delay` limits on the crossings below.
+The crossings that have a `set_max_delay` in §6.3 also have `set_false_path -hold` (D-011): hold
+between asynchronous clocks has no meaning, and checking it would make hold fixing insert delay
+cells on the crossings. Any other path between the clocks is still checked for setup and hold.
 Mode `func` (`pc_top_func.sdc`) sets `u_clk_mux/S` to 0, mode `bypass` (`pc_top_bypass.sdc`) to 1.
 The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_timing`) so that
 `ref_clk` does not propagate as a clock into the lock synchronizer and the core reset.

@@ -52,6 +52,12 @@ set_max_delay 10.0 -ignore_clock_latency \
     -from [get_cells -hierarchical resp_hold_reg*] \
     -to   [get_ports spi_miso]
 
+# 4. No hold check on the three crossings above (decision D-011). -allow_paths keeps these paths
+#    timed, so without this the tools check hold against whichever edge of the other clock comes
+#    nearest, a relation that does not exist between asynchronous clocks, and hold fixing then
+#    pads the crossings with delay cells for nothing. Setup stays bounded by the limits above.
+#    Only paths that already have a set_max_delay are listed here; any other path between the
+#    clocks is still checked for setup and hold, so an unintended crossing still shows up.
 set_false_path -hold -to [get_cells -hierarchical *_sync_q1_reg*]
 set_false_path -hold \
     -from [get_cells -hierarchical hold_*_reg*] \

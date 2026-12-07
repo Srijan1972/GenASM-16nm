@@ -18,7 +18,7 @@ files from `/ip/tsmc` (libraries, LEFs, GDS, decks, documents); reference them t
 ## Quick start (ecs04.poly.edu)
 
 ```sh
-git clone --recurse-submodules <remote-url> genasm-n16     # remote: see docs/milestones/M0.md, S-1
+git clone --recurse-submodules https://github.com/Srijan1972/GenASM-16nm.git genasm-n16
 cd genasm-n16
 source env/setup.sh          # bash/zsh (VS Code terminals); tcsh: source env/setup.csh
 make check-env               # tools, licenses, submodule, all 66 PDK paths -> must say PASS
