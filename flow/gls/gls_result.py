@@ -10,13 +10,19 @@ line) and exits 1. A run passes only if
   * the testbench printed TEST PASSED and not TEST FAILED,
   * no timing violation happened while reset was released.
 
-Timing violations while the reset pin is low (or before it was first driven high) are counted
-and listed in timing_in_reset.rpt next to the log, but do not fail the run: reset is asserted
-asynchronously, so the flops it clears change at any time relative to the clock, and so do
-the SRAM inputs they drive. Nothing in the design may depend on state from before a reset,
-SRAM contents included. Reset is released synchronously (reset_sync), so after the release
-every violation counts; they are listed in timing_violations.rpt.
-The reset pin's changes come from flow/gls/gls_reset_mon.sv ("GLS_RESET <value> <ps>").
+Timing violations while the design is in reset are counted and listed in timing_in_reset.rpt
+next to the log, but do not fail the run. "In reset" is the reset expression of the test's
+line in verif/regress/gls.list being 0 (or X, before it is first 1): the reset pin low, and for
+pc_top also the PLL powered down or not locked while the core runs on it, which holds the core
+in reset (rst_core_n, spec 6.2). Two things happen then that are not design errors:
+  * reset is asserted asynchronously, so the flops it clears change at any time relative to
+    the clock, and so do the SRAM inputs they drive;
+  * the PLL output can produce a runt clock pulse at the instant it is started or stopped.
+Nothing in the design may depend on state from before a reset, SRAM contents included, and
+state without an asynchronous reset is reset or reloaded before it is used. Reset is released
+synchronously (reset_sync), so after the release every violation counts; they are listed in
+timing_violations.rpt.
+The reset state's changes come from flow/gls/gls_reset_mon.sv ("GLS_RESET <value> <ps>").
 """
 
 import argparse
@@ -56,7 +62,7 @@ def main():
     if "TEST FAILED" in lines or "TEST PASSED" not in lines:
         reasons.append("the testbench did not print TEST PASSED")
 
-    # Reset pin history: (time in ps, released?)
+    # Reset state history: (time in ps, released?)
     resets = []
     for l in lines:
         m = re.match(r"GLS_RESET (\S) (\d+)", l)

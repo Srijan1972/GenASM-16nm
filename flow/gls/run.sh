@@ -51,7 +51,7 @@ for c in "${corners[@]}"; do
     gf_need "$sta_out/$TOP.func_${c%%:*}.sdf.gz" || exit 1
 done
 
-# Tests for this design: "<design> <test> <DUT instance path> <reset pin path>" per line of gls.list.
+# Tests for this design: "<design> <test> <DUT instance path> <reset expression>" per line of gls.list.
 tests=()
 scopes=()
 resets=()

@@ -16,7 +16,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 in both shells; lx2349 and ak13118 still to run it | All |
+| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 still to run it | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Dump format frozen | done (81cf047) | Lixuan |
 | 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) is **proposed** and needs accepting | All |
@@ -28,7 +28,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 | 10 | `rc sta`: setup and hold met, no unconstrained endpoints | PASS (table below); 0 unexpected unconstrained endpoints (9 waived in `CFG(unconstrained_ok)`) | Haseeb |
 | 11 | `fill drc`: 0 DRC, 0 antenna on the filled layout | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks | Haseeb |
 | 12 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
-| 13 | `gls`: chip tests with SDF, ss max and ff min | **FAIL**, see open item 2 | Lixuan |
+| 13 | `gls`: chip tests with SDF, ss max and ff min | **FAIL** in this run, see open item 2. With the fix described there, Lixuan's run passes 10 of 10; to be confirmed in the final run | Lixuan |
 | 14 | Macro floorplan study (spec §7, D-010) | not started; the S-9 netlist now synthesizes (`make syn MS=m0 DESIGN=fp_study_top`) | Haseeb (+Srijan) |
 | 15 | This file; GDS path and md5 | draft; md5 not yet recorded | All |
 
@@ -108,6 +108,17 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
      only the pad `rst_n` as "reset", so it calls both events "in operation". It needs to treat
      the PLL start/stop instants (and the time `rst_core_n` is low) the same way it treats
      reset; the alternative is to drop the PLL power-down at the end of `pc_clock` from the GLS run.
+   - **Fix (Lixuan, 2026-12-06, on top of `3576b33`):** the `pc_top` lines in
+     `verif/regress/gls.list` are enabled, and each line now carries a reset *expression*
+     instead of a reset pin. For `pc_top` it is
+     `rst_n & (pll_bypass | (pll_lock & ~pll_pd))`: 0 whenever the core is held in reset or is
+     about to be, written with pads only so that it does not depend on a net name in the routed
+     netlist. Run in `lx2349`'s clone (home directory, `ecs05`, own `syn pnr rc sta`: same
+     slacks as the table above): `make gls MS=m0 DESIGN=pc_top` passes 10 of 10 with 0
+     violations in operation. `pc_clock` reports 192 (`setup_ssm40`) and 247 (`hold_ff125`)
+     violations inside the reset state, at 418.72 µs and 3047.98 µs, the two events above;
+     the other eight runs report none at all. `make lec` passes in the same clone (rtl2syn
+     582, syn2route 582). What is left is the final run at the tagged commit.
 3. **Floorplan study (exit item 14):** H-9, D-010, spec §7, and the spec §2.1 power-pad counts.
    Haseeb.
 4. **D-011** (hold exceptions on the crossings) accepted by all three at a sync.
@@ -133,4 +144,34 @@ Srijan:
 
 Haseeb: _(to add)_
 
-Lixuan: _(to add)_
+Lixuan:
+- The C code is the reference, not the paper. Comparing the instrumented model with upstream on
+  random pairs found an upstream buffer overflow on short patterns, and reading the code found
+  a traceback priority that differs from Algorithm 2 and a filter whose DC differs from the
+  aligner's (`docs/spec/dump_format.md` §6). §6.2 has to be decided before the M1 DC RTL is
+  written: it decides which program the dumps come from.
+- Compare against the dump by (window, i, d), not by cycle. The M0 chip tests were written the
+  same way, through the pads only, and ran unchanged on the routed netlist. Keep M1 testbenches
+  off internal signals unless a unit test needs them.
+- Inject faults before trusting a green regression: 26 single faults in the M0 RTL, 24 caught,
+  the other two not visible at the pins. Do the same for the PE and the DC array.
+- The TSMC models are not always what the wrapper comments say. A two-port SRAM read of the row
+  being written returns X or the old data depending on event order (with `TSMC_CM_UNIT_DELAY`),
+  so only the behavioral model can be required to return X. The PLL model has a 100 fs time
+  precision, which changes what `%t` prints for the whole simulation: print times in ns.
+- Judge gate-level timing violations against the reset state, and define that state at the
+  pins. `verif/regress/gls.list` now gives each test a reset expression; for `pc_top` it is
+  `rst_n & (pll_bypass | (pll_lock & ~pll_pd))`. Everything inside it is expected (asynchronous
+  assert against the SRAM's `CEB` setup, the PLL's runt pulse when it starts or stops);
+  everything outside it fails the run. M1 needs the same expression plus its stream reset.
+- A tool error message can point away from the cause. Conformal's "Cannot find implementation
+  information" was `LD_PRELOAD` from the IC251 module crashing its Python helper, and it passed
+  in my account because I do not load that module. Each of us has to run the flow in our own
+  account from a fresh clone, and stage scripts should check their inputs and print the tool
+  path and version first.
+- Genus writes a flat LEC dofile for a one-module design and a hierarchical one otherwise, and
+  the two logs report results differently. `lec_result.py` reads both; check it again when M1
+  adds modules, and never accept a PASS without the equivalent-point count next to it.
+- `runs/` is per clone and per account, so nobody can check a netlist they did not build.
+  Record the commit with every result, and keep the flow fast enough to rerun: the M0 signoff
+  takes about 40 minutes, M1 will take longer.
