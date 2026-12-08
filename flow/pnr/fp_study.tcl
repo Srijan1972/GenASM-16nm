@@ -254,6 +254,49 @@ proc fps_place {macros} {
         lassign [gf_wns setup $view] slack why
         gf_note "fp_setup_$view" "worst slack $slack $why (placed, ideal clock, no optimization: for comparing arrangements only)"
     }
+    # Without optimization the core reset (u_rst_core_sync -> every tile's control flops) is a
+    # single unbuffered net with hundreds of loads; its slew sets the worst slack above wherever
+    # the synchronizer lands. Cut it and report the datapath (SRAM read/write, tile links) too.
+    if {[catch {
+        set_interactive_constraint_modes [get_db constraint_modes .name]
+        set_false_path -from [get_pins u_clk_rst_gen/u_rst_core_sync/rst_sync_q2_reg/CP]
+        set_interactive_constraint_modes {}
+    } err]} {
+        gf_warn "could not cut the core reset path ([lindex [split $err "\n"] 0])"
+    } else {
+        foreach view $setup_views {
+            lassign [gf_wns setup $view] slack why
+            gf_note "fp_setup_noreset_$view" "worst slack $slack $why without the core reset path (placed, ideal clock, no optimization)"
+        }
+    }
+    if {[catch {fps_wrap_slack [lindex $setup_views end]} err]} {
+        gf_warn "wrap link slack could not be measured ([lindex [split $err "\n"] 0])"
+    }
+}
+
+# Setup slack of the wrap link of the PE chain (last tile -> tile 0, fp_study_top WRAP = 1): the
+# last tile's out_q flops to tile 0's in_q flops. The link lengths come from the macro slots
+# (fp_tile_links), not from the placed flops: without optimization the placer moves the link
+# flops freely (in snake order it pulls tile 0's input flops most of the way to the last tile).
+proc fps_wrap_slack {view} {
+    global CFG
+    set last [expr {$CFG(fp_study_tiles) - 1}]
+    set src {}
+    set dst {}
+    set insts [get_db insts]
+    foreach inst $insts name [get_db $insts .name] {
+        if {[regexp {^g_tile\\?\[(\d+)\\?\]\.u_tile/(in|out)_q_reg} $name -> t kind]} {
+            if {$kind eq "out" && $t == $last} { lappend src $inst }
+            if {$kind eq "in" && $t == 0} { lappend dst $inst }
+        }
+    }
+    set slack NA
+    if {[llength $src] && [llength $dst] &&
+        ![catch {set paths [report_timing -late -view $view -from $src -to $dst -max_paths 1 -collection]}] &&
+        [sizeof_collection $paths] > 0} {
+        set slack [get_property [index_collection $paths 0] slack]
+    }
+    gf_note fp_link_wrap_slack "worst slack $slack on tile $last -> tile 0 in $view (placed, ideal clock, no optimization)"
 }
 
 proc fps_main {} {
@@ -266,7 +309,7 @@ proc fps_main {} {
     gf_step_begin init
     file mkdir reports/init
     pnr_step_init
-    foreach key {arrangement style die core core_rows core_mm2 macro_mm2 macro_halo_mm2 free_mm2 tb_array service pin_channel back_gap y_channel cells} {
+    foreach key {arrangement style die core core_rows core_mm2 macro_mm2 macro_halo_mm2 free_mm2 tb_array service pin_channel back_gap y_channel tile_links cells} {
         gf_note fp_$key [dict get $CFG(fp_info) $key]
     }
 
