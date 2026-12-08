@@ -196,6 +196,8 @@ switch -- "$MS/$DESIGN" {
             a {style grid  tile_cols 8  tile_rows 8 pin_chan 19.98 row_chan 14.4  service left}
             b {style spine tile_cols 32 tile_rows 2 pin_chan 19.98 spine    60.48 service bottom}
             c {style grid  tile_cols 8  tile_rows 8 pin_chan 14.94 row_chan 4.608 service left}
+            a_ring {style grid tile_cols 8 tile_rows 8 pin_chan 19.98 row_chan 14.4  service left order ring}
+            c_ring {style grid tile_cols 8 tile_rows 8 pin_chan 14.94 row_chan 4.608 service left order ring}
         }
         set CFG(fp_arr_names) [dict keys $CFG(fp_study_arrs)]
         set CFG(fp_arr) [gf_env FP_STUDY_ARR [lindex $CFG(fp_arr_names) 0]]
