@@ -116,6 +116,48 @@ proc gf_fp_pair_x {x0 k w chan back} {
     return [expr {$x0 + ($k / 2) * (2 * $w + $chan + $back) + ($k % 2 ? $w + $chan : 0)}]
 }
 
+# Tile order: the (row, column) of tiles 0 .. n-1 in the tile grid.
+#   snake: row 0 left to right, row 1 right to left, and so on. The last tile ends up
+#          (rows - 1) rows away from tile 0 when there are more than two rows.
+#   ring:  a closed loop, so that every link of the cyclic PE array, the last tile -> tile 0
+#          included, joins neighboring tiles: row 0 left to right, a snake over columns
+#          1 .. cols-1 of rows 1 .. rows-1, then back down column 0. Needs an even row count.
+#          With two rows, ring and snake are the same.
+proc gf_fp_tile_order {order trows tcols} {
+    set pos {}
+    switch -- $order {
+        snake {
+            for {set t 0} {$t < $trows * $tcols} {incr t} {
+                set r [expr {$t / $tcols}]
+                set i [expr {$t % $tcols}]
+                lappend pos [list $r [expr {$r % 2 ? $tcols - 1 - $i : $i}]]
+            }
+        }
+        ring {
+            if {$trows % 2 || $tcols < 2} {
+                gf_die "floorplan study: tile order 'ring' needs an even number of tile rows and at least two columns ($tcols x $trows)"
+            }
+            for {set c 0} {$c < $tcols} {incr c} {
+                lappend pos [list 0 $c]
+            }
+            for {set r 1} {$r < $trows} {incr r} {
+                if {$r % 2} {
+                    for {set c [expr {$tcols - 1}]} {$c >= 1} {incr c -1} { lappend pos [list $r $c] }
+                } else {
+                    for {set c 1} {$c < $tcols} {incr c} { lappend pos [list $r $c] }
+                }
+            }
+            for {set r [expr {$trows - 1}]} {$r >= 1} {incr r -1} {
+                lappend pos [list $r 0]
+            }
+        }
+        default {
+            gf_die "floorplan study: unknown tile order '$order' (snake|ring)"
+        }
+    }
+    return $pos
+}
+
 proc gf_fp_study {arr table} {
     global PDK TECH CFG
 
@@ -132,6 +174,7 @@ proc gf_fp_study {arr table} {
     set tcols   [dict get $p tile_cols]
     set trows   [dict get $p tile_rows]
     set service [dict get $p service]
+    set order   [expr {[dict exists $p order] ? [dict get $p order] : "snake"}]
     set n_tiles $CFG(fp_study_tiles)
     set n_mems  $CFG(fp_study_mems)
     set n_banks $CFG(fp_study_banks)
@@ -287,10 +330,11 @@ proc gf_fp_study {arr table} {
         lappend boxes [list bank_$b $ts6 $x $y $W6 $H6 [gf_fp_orient $side6 $face] $hx $hy]
     }
 
+    set tile_pos [gf_fp_tile_order $order $trows $tcols]
     for {set t 0} {$t < $n_tiles} {incr t} {
-        set r [expr {$t / $tcols}]
-        set i [expr {$t % $tcols}]
-        set c [expr {$r % 2 ? $tcols - 1 - $i : $i}]
+        lassign [lindex $tile_pos $t] r c
+        set tcx($t) 0.0
+        set tcy($t) 0.0
         for {set m 0} {$m < $n_mems} {incr m} {
             if {$style eq "grid"} {
                 set k [expr {$n_mems * $c + $m}]
@@ -302,8 +346,22 @@ proc gf_fp_study {arr table} {
             set x [gf_fp_pair_x $arr_x0 $k $W1 $cp $back_x]
             set face [expr {$k % 2 ? "left" : "right"}]
             lappend boxes [list tile_${t}_mem_$m $ts1 $x $y $W1 $H1 [gf_fp_orient $side1 $face] $hx $hy]
+            set tcx($t) [expr {$tcx($t) + ($x + $W1 / 2.0) / $n_mems}]
+            set tcy($t) [expr {$tcy($t) + ($y + $H1 / 2.0) / $n_mems}]
         }
     }
+
+    # PE chain links between tile centres (the centre of a tile's TB macros), Manhattan: what the
+    # tile order does to the links, independent of where the placer puts the link flops.
+    set hops {}
+    set wrap 0.0
+    for {set t 0} {$t < $n_tiles} {incr t} {
+        set u [expr {($t + 1) % $n_tiles}]
+        set d [expr {abs($tcx($t) - $tcx($u)) * $sx + abs($tcy($t) - $tcy($u)) * $sy}]
+        if {$u == 0} { set wrap $d } else { lappend hops $d }
+    }
+    set hop_sum 0.0
+    foreach d $hops { set hop_sum [expr {$hop_sum + $d}] }
 
     set n [llength $boxes]
     set blocked 0
@@ -338,7 +396,7 @@ proc gf_fp_study {arr table} {
 
     set info [dict create]
     dict set info arrangement $arr
-    dict set info style "$style, $tcols x $trows tiles, PLL and DC macros on the $service"
+    dict set info style "$style, $tcols x $trows tiles in $order order, PLL and DC macros on the $service"
     dict set info die [list [gf_fp_um [expr {2 * $ml + $core_x}] $sx_nm] [gf_fp_um [expr {2 * $mb + $core_y}] $sy_nm]]
     dict set info margin [list [gf_fp_um $ml $sx_nm] [gf_fp_um $mb $sy_nm] [gf_fp_um $ml $sx_nm] [gf_fp_um $mb $sy_nm]]
     dict set info core "[gf_fp_um $core_x $sx_nm] x [gf_fp_um $core_y $sy_nm]"
@@ -347,6 +405,8 @@ proc gf_fp_study {arr table} {
     dict set info macro_mm2 [format %.3f [expr {$macro_um2 / 1e6}]]
     dict set info macro_halo_mm2 [format %.3f [expr {$blocked_um2 / 1e6}]]
     dict set info free_mm2 [format %.3f [expr {($core_w_um * $core_h_um - $blocked_um2) / 1e6}]]
+    dict set info tile_links [format "tile centre to centre: t -> t+1 mean %.0f um, longest %.0f um (%d links); wrap tile %d -> tile 0 %.0f um" \
+        [expr {$hop_sum / max(1, [llength $hops])}] [tcl::mathfunc::max 0 {*}$hops] [llength $hops] [expr {$n_tiles - 1}] $wrap]
     dict set info tb_array "[gf_fp_um $arr_w $sx_nm] x [gf_fp_um $arr_h $sy_nm] at [gf_fp_um [expr {$ml + $arr_x0}] $sx_nm] [gf_fp_um [expr {$mb + $arr_y0}] $sy_nm]"
     dict set info service "[gf_fp_um $serv_w $sx_nm] x [gf_fp_um $serv_h $sy_nm]"
     dict set info pin_channel "[gf_fp_um $cp $sx_nm] between facing macros, [gf_fp_um [expr {$cp - $back_x}] $sx_nm] placeable"

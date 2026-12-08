@@ -36,7 +36,7 @@ help:
 	@echo "  rc | sta | power     Quantus | Tempus | Voltus"
 	@echo "  fill | drc | lvs     Calibre dummy fill | DRC + antenna | LVS"
 	@echo "  gls                  SDF-annotated gate-level simulation"
-	@echo "  fpstudy              macro floorplan study on fp_study_top (FP_ARR=a|b|c, default all)"
+	@echo "  fpstudy              macro floorplan study on fp_study_top (FP_ARR=a|a_ring|b|c|c_ring, default all)"
 	@echo "  signoff              $(SIGNOFF_STAGES), in order, stopping at the first failure"
 	@echo "  results              collect reports into results/$(MS)/"
 	@echo "  clean-runs           delete runs/$(MS)/"
