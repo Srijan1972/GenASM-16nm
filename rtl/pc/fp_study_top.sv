@@ -3,7 +3,10 @@
 // Not a real design: it has the macro count and rough connectivity of the GenASM chip so that
 // Haseeb can try floorplans before the real RTL exists.
 //   * N_TILES "PE tiles" (default NUM_PE = 64), each with 3 x sram_sp_128x64 (the TB-SRAMs: M, I,
-//     D) and a small register stage. The tiles form a chain, like the systolic DC array.
+//     D) and a small register stage. The tiles form a chain, like the systolic DC array; with
+//     WRAP = 1 (default) the chain closes into a ring, tile N_TILES-1 -> tile 0, like the
+//     linear cyclic DC array (PE x handles d = x mod NUM_PE), so the floorplan study sees the
+//     wrap link.
 //   * N_DC_BANKS x sram_2p_128x64 (the DC-SRAM banks, default 8), fed from the end of the chain.
 //   * clk_rst_gen: the PLL, the bypass clock mux and the core reset synchronizer.
 // Every SRAM input comes from a flop and every SRAM output is registered, as the real design
@@ -16,7 +19,8 @@ module fp_study_top
   import genasm_pkg::*;
 #(
   parameter int N_TILES    = NUM_PE,
-  parameter int N_DC_BANKS = 8
+  parameter int N_DC_BANKS = 8,
+  parameter bit WRAP       = 1'b1
 ) (
   input  logic       ref_clk,
   input  logic       rst_n,
@@ -50,7 +54,8 @@ module fp_study_top
 
   // ---------------------------------------------------------------- PE tiles
   logic [63:0] chain [N_TILES + 1];
-  assign chain[0] = seed_q;
+  // WRAP: tile 0 also takes the last tile's output (the PE63 -> PE0 link of the cyclic array).
+  assign chain[0] = WRAP ? (seed_q ^ chain[N_TILES]) : seed_q;
 
   for (genvar t = 0; t < N_TILES; t++) begin : g_tile
     fp_study_tile u_tile (
