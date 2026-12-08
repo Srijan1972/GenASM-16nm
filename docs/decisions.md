@@ -90,7 +90,7 @@ on the server and its md5 are recorded in `results/<ms>/`.
 Number kept for the floorplan-study result (`docs/milestones/M0.md`, H-9 and exit item 14).
 
 ### D-011  No hold checks on clock-domain crossings
-**Status:** proposed 2026-12-05  **Owner:** Srijan, Haseeb
+**Status:** accepted 2026-12-07 (proposed 2026-12-05)  **Owner:** Srijan, Haseeb
 - Every crossing that has a `set_max_delay -ignore_clock_latency` in the SDC also gets
   `set_false_path -hold` on the same from/to (`flow/syn/constraints/pc_top.sdc`, section 4):
   synchronizer first stages (`*_sync_q1_reg*`), SPI `hold_*` → `cap_*`, and `resp_hold` →

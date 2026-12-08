@@ -19,7 +19,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 | 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 still to run it | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Dump format frozen | done (81cf047) | Lixuan |
-| 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) is **proposed** and needs accepting | All |
+| 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) accepted 2026-12-07 | All |
 | 5 | `regress SUITE=unit` | PASS, 6 of 6 | Lixuan |
 | 6 | `regress SUITE=chip` | PASS, 5 of 5 | Lixuan |
 | 7 | `syn`: no unmapped/unresolved, no latches, setup met | PASS (0 unresolved, 0 latches, +450 ps over 3 setup views) | Haseeb |
@@ -121,7 +121,7 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
      582, syn2route 582). What is left is the final run at the tagged commit.
 3. **Floorplan study (exit item 14):** H-9, D-010, spec §7, and the spec §2.1 power-pad counts.
    Haseeb.
-4. **D-011** (hold exceptions on the crossings) accepted by all three at a sync.
+4. **D-011** (hold exceptions on the crossings): done, accepted 2026-12-07.
 5. **GDS:** after the final run, Haseeb records the path and md5 in `results/m0/pc_top.gds.md5`.
    Then Srijan tags `m0` on that commit and pushes the tag.
 
