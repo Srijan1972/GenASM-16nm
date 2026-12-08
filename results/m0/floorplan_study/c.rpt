@@ -1,13 +1,13 @@
 design   fp_study_top
 top      fp_study_top
 ms       m0
-date     2026-12-06 00:12:50
-runtime  280 s
+date     2026-12-07 19:45:51
+runtime  316 s
 
 INFO  macros                       0 macro instances found
-INFO  instances                    45087 instances after init
+INFO  instances                    45151 instances after init
 INFO  fp_arrangement               c
-INFO  fp_style                     grid, 8 x 8 tiles, PLL and DC macros on the left
+INFO  fp_style                     grid, 8 x 8 tiles in snake order, PLL and DC macros on the left
 INFO  fp_die                       1257.030 1216.512
 INFO  fp_core                      1244.970 x 1204.992
 INFO  fp_core_rows                 2092
@@ -20,9 +20,10 @@ INFO  fp_service                   360.000 x 804.672
 INFO  fp_pin_channel               14.940 between facing macros, 10.800 placeable
 INFO  fp_back_gap                  4.140 x, 4.608 y between macro backs, 0 placeable
 INFO  fp_y_channel                 0.000 placeable, between macro rows
+INFO  fp_tile_links                tile centre to centre: t -> t+1 mean 111 um, longest 149 um (63 links); wrap tile 63 -> tile 0 1040 um
 INFO  fp_cells                     TS1N16ADFPCLLLVTA128X64M4SWSHOD 25.745 x 143.856 pins right (210 of 210); TS6N16ADFPCLLLVTA128X64M4FWSHOD 28.387 x 204.960 pins right (221 of 221); N16ADFP_PLL 360.000 x 360.000 pins bottom (30 of 30)
 PASS  macros_matched               201 macros matched to floorplan slots by tile, memory and bank index (for example g_bank[0].u_dc_sram/u_mem)
-INFO  runtime_init                 81 s
+INFO  runtime_init                 88 s
 PASS  first_row_flipped            lowest row orientation r0, expected r0
 PASS  row_count_even               2092 rows
 INFO  core_box                     6.03 5.76 1251.0 1210.752
@@ -32,14 +33,17 @@ INFO  halo_command                 create_place_halo -all_macros -halo_deltas {2
 INFO  halos_place_halo_left        201 of 201 macros report a placement halo; values: 10.08 2.07
 INFO  halos_place_halo_right       201 of 201 macros report a placement halo; values: 10.08 2.123 2.155
 INFO  boundary_cells               74614 boundary cells, 37020 well taps
-INFO  runtime_floorplan            13 s
+INFO  runtime_floorplan            15 s
 INFO  place_command                place_design
 PASS  all_placed                   0 unplaced instances
-INFO  fp_cell_area                 31521 um2 of logic cells, 30828 um2 of boundary cells and taps
+INFO  fp_cell_area                 31554 um2 of logic cells, 30828 um2 of boundary cells and taps
 INFO  fp_utilization               14.0 % of the core area outside macros and halos
-INFO  fp_setup_func_setup_ssm40    worst slack -2.380  (placed, ideal clock, no optimization: for comparing arrangements only)
-INFO  fp_setup_func_setup_ss125    worst slack -3.436  (placed, ideal clock, no optimization: for comparing arrangements only)
-INFO  runtime_place                186 s
+INFO  fp_setup_func_setup_ssm40    worst slack -2.142  (placed, ideal clock, no optimization: for comparing arrangements only)
+INFO  fp_setup_func_setup_ss125    worst slack -3.069  (placed, ideal clock, no optimization: for comparing arrangements only)
+INFO  fp_setup_noreset_func_setup_ssm40 worst slack 0.400  without the core reset path (placed, ideal clock, no optimization)
+INFO  fp_setup_noreset_func_setup_ss125 worst slack 0.366  without the core reset path (placed, ideal clock, no optimization)
+INFO  fp_link_wrap_slack           worst slack 0.567 on tile 63 -> tile 0 in func_setup_ss125 (placed, ideal clock, no optimization)
+INFO  runtime_place                213 s
 
 warnings 0
 failures 0
@@ -52,31 +56,31 @@ congestion lines from the Innovus log:
             {report_congestion -hotspot > reports/place/congestion.rpt} \
             {eval_legacy {reportCongestion -hotSpot -overflow > reports/place/congestion.rpt}}} err]} {
         gf_warn "no congestion report was written ([lindex [split $err "\n"] 0]); read the overflow lines in the log"
-[NR-eGR] Early Global Route overflow of layer group 1: 0.00% H + 0.00% V. EstWL: 1.735159e+06um
+[NR-eGR] Early Global Route overflow of layer group 1: 0.00% H + 0.00% V. EstWL: 1.881650e+06um
 [NR-eGR] Overflow after Early Global Route 0.00% H + 0.00% V
 Local HotSpot Analysis: normalized max congestion hotspot area = 0.00, normalized total congestion hotspot area = 0.00 (area is in unit of 4 std-cell row bins)
-[NR-eGR] Early Global Route overflow of layer group 1: 0.00% H + 0.00% V. EstWL: 1.735159e+06um
+[NR-eGR] Early Global Route overflow of layer group 1: 0.00% H + 0.00% V. EstWL: 1.881650e+06um
 [NR-eGR] Overflow after Early Global Route 0.00% H + 0.00% V
 Routing Overflow: 0.00% H and 0.00% V
 
 report_congestion:
-Usage: (2.9%H 0.7%V) = (1.431e+06um 3.900e+05um) = (2484875 677167)
-Overflow: 27 = 0 (0.00% H) + 27 (0.00% V)
+Usage: (3.0%H 0.8%V) = (1.493e+06um 4.753e+05um) = (2591436 825157)
+Overflow: 22 = 0 (0.00% H) + 22 (0.00% V)
 
 Congestion distribution:
 
 Remain	cntH		cntV
 --------------------------------------
- -3:	0	 0.00%	2	 0.00%
- -2:	0	 0.00%	6	 0.00%
- -1:	0	 0.00%	15	 0.00%
+ -3:	0	 0.00%	3	 0.00%
+ -2:	0	 0.00%	5	 0.00%
+ -1:	0	 0.00%	10	 0.00%
 --------------------------------------
-  0:	0	 0.00%	39	 0.00%
-  1:	0	 0.00%	91	 0.00%
-  2:	0	 0.00%	212	 0.00%
-  3:	114	 0.00%	266	 0.01%
-  4:	168135	 3.65%	167725	 3.64%
-  5:	4440135	96.35%	4440028	96.35%
+  0:	0	 0.00%	55	 0.00%
+  1:	0	 0.00%	69	 0.00%
+  2:	0	 0.00%	172	 0.00%
+  3:	246	 0.01%	304	 0.01%
+  4:	168626	 3.66%	168632	 3.66%
+  5:	4439512	96.34%	4439134	96.33%
 [hotspot] +------------+---------------+---------------+
 [hotspot] |            |   max hotspot | total hotspot |
 [hotspot] +------------+---------------+---------------+
