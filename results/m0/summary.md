@@ -16,7 +16,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 PASS in tcsh on `ecs03` (2026-12-05), bash still to run | All |
+| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 PASS in tcsh on `ecs03` (2026-12-05) and in bash (reported 2026-12-10) | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Dump format frozen | done (81cf047) | Lixuan |
 | 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) accepted 2026-12-07 | All |
@@ -29,7 +29,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 | 11 | `fill drc`: 0 DRC, 0 antenna on the filled layout | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks | Haseeb |
 | 12 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
 | 13 | `gls`: chip tests with SDF, ss max and ff min | **FAIL** in this run, see open item 2. With the fix described there, Lixuan's run passes 10 of 10; to be confirmed in the final run | Lixuan |
-| 14 | Macro floorplan study (spec §7, D-010) | done: five arrangements run with `make fpstudy` (2026-12-07), result in spec §7.3 and `results/m0/floorplan_study/`; D-010 proposed (8 × 8 tile grid in loop order, core 1305.45 × 1274.112 µm), to be accepted at the sync | Haseeb (+Srijan) |
+| 14 | Macro floorplan study (spec §7, D-010) | done: five arrangements run with `make fpstudy` (2026-12-07), result in spec §7.3 and `results/m0/floorplan_study/`; D-010 accepted 2026-12-10 (8 × 8 tile grid in loop order, core 1305.45 × 1274.112 µm) | Haseeb (+Srijan) |
 | 15 | This file; GDS path and md5 | draft; md5 not yet recorded | All |
 
 ## Implementation
@@ -124,9 +124,9 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
      the other eight runs report none at all. `make lec` passes in the same clone (rtl2syn
      582, syn2route 582). What is left is the final run at the tagged commit.
 3. **Floorplan study (exit item 14):** done. The spec §2.1 power-pad counts and spec §7 are
-   filled in, the study has run and D-010 is proposed; `docs/flow_notes.md` (H-1) is back,
+   filled in, the study has run and D-010 is accepted (2026-12-10); `docs/flow_notes.md` (H-1) is back,
    updated to the flow as it is now (our flow and the command map; no stage-by-stage account of
-   the Lab scripts). Still open: accept D-010 at the sync. All.
+   the Lab scripts).
 4. **D-011** (hold exceptions on the crossings): done, accepted 2026-12-07.
 5. **GDS:** after the final run, Haseeb records the path and md5 in `results/m0/pc_top.gds.md5`.
    Then Srijan tags `m0` on that commit and pushes the tag.

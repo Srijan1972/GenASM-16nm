@@ -86,7 +86,7 @@ on the server and its md5 are recorded in `results/<ms>/`.
 **Why:** so that no one's work depends on files in another member's account on the server.
 
 ### D-010  Macro floorplan for M1/M2
-**Status:** proposed 2026-12-10  **Owner:** Haseeb
+**Status:** accepted 2026-12-10 (proposed 2026-12-10)  **Owner:** Haseeb
 - The TB macros are placed as an 8 × 8 grid of PE tiles, the three macros of a tile side by side,
   with the tiles numbered around a closed loop (arrangement a_ring of spec §7.3). Macros stand in
   columns that face each other in pairs across a 19.98 µm pin channel and sit back to back

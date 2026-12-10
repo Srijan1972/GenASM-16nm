@@ -298,7 +298,7 @@ grid; 31,554 µm² of logic; reports and pictures in `results/m0/floorplan_study
 
 Tile links are centre to centre of the tiles' macros. The slack leaves out the unbuffered core
 reset net, which otherwise sets the worst path in every arrangement (−2.1 to −9.2 ns, depending
-on where the reset synchronizer lands). Recommendation (D-010): a_ring, core
+on where the reset synchronizer lands). Decision (D-010, accepted 2026-12-10): a_ring, core
 1305.45 × 1274.112 µm. Logic, boundary cells and taps together fill 11 to 14 % of the area outside
 macros and halos (the placeholder logic alone 5 to 7 %), so no arrangement shows congestion and
 the study does not give the minimum channel width; rerun it on the real netlist before narrowing
