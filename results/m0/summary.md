@@ -16,7 +16,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 still to run it | All |
+| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 PASS in tcsh on `ecs03` (2026-12-05), bash still to run | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Dump format frozen | done (81cf047) | Lixuan |
 | 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) accepted 2026-12-07 | All |
@@ -29,7 +29,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 | 11 | `fill drc`: 0 DRC, 0 antenna on the filled layout | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks | Haseeb |
 | 12 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
 | 13 | `gls`: chip tests with SDF, ss max and ff min | **FAIL** in this run, see open item 2. With the fix described there, Lixuan's run passes 10 of 10; to be confirmed in the final run | Lixuan |
-| 14 | Macro floorplan study (spec §7, D-010) | not started; the S-9 netlist now synthesizes (`make syn MS=m0 DESIGN=fp_study_top`) | Haseeb (+Srijan) |
+| 14 | Macro floorplan study (spec §7, D-010) | done: five arrangements run with `make fpstudy` (2026-12-07), result in spec §7.3 and `results/m0/floorplan_study/`; D-010 proposed (8 × 8 tile grid in loop order, core 1305.45 × 1274.112 µm), to be accepted at the sync | Haseeb (+Srijan) |
 | 15 | This file; GDS path and md5 | draft; md5 not yet recorded | All |
 
 ## Implementation
@@ -89,9 +89,13 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
    same commit ran in `~/ASOC/Project/genasm-n16` (NFS home): `make pnr` PASS, 1,576 s, 0 such
    errors. So it depends on the run directory, not the design, and the slack, DRC and
    connectivity results above are unaffected. E-4 now clones into the home directory
-   (`docs/milestones/M0.md`). The final run still has to pass `make pnr` as is; whether the flow
-   should also tolerate `/tmp` (by waiving this message or pointing Innovus's temp directory
-   elsewhere) is Haseeb's call.
+   (`docs/milestones/M0.md`). The final run still has to pass `make pnr` as is.
+   **Decision (Haseeb):** the message is not waived and Innovus's temp directory is not moved.
+   The cause is not known (the message carries no system error), a waiver would also hide the
+   message in a run where the missing backup matters, and nothing needs `/tmp`. Instead
+   `flow/pnr/run.sh` stops at once, for any step range, when the run directory is under `/tmp`
+   and says why (`PNR_ALLOW_TMP=1` runs there anyway), so the failure costs seconds instead of
+   a whole P&R run.
 2. **GLS of `pc_top` is not enabled, and `pc_clock` fails once it is.** Lixuan's L-9.
    - As committed, `verif/regress/gls.list` has the `pc_top` lines commented out, so `make gls
      MS=m0 DESIGN=pc_top` exits with "gls.list has no test for DESIGN=pc_top".
@@ -119,8 +123,10 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
      violations inside the reset state, at 418.72 µs and 3047.98 µs, the two events above;
      the other eight runs report none at all. `make lec` passes in the same clone (rtl2syn
      582, syn2route 582). What is left is the final run at the tagged commit.
-3. **Floorplan study (exit item 14):** H-9, D-010, spec §7, and the spec §2.1 power-pad counts.
-   Haseeb.
+3. **Floorplan study (exit item 14):** done. The spec §2.1 power-pad counts and spec §7 are
+   filled in, the study has run and D-010 is proposed; `docs/flow_notes.md` (H-1) is back,
+   updated to the flow as it is now (our flow and the command map; no stage-by-stage account of
+   the Lab scripts). Still open: accept D-010 at the sync. All.
 4. **D-011** (hold exceptions on the crossings): done, accepted 2026-12-07.
 5. **GDS:** after the final run, Haseeb records the path and md5 in `results/m0/pc_top.gds.md5`.
    Then Srijan tags `m0` on that commit and pushes the tag.
@@ -142,7 +148,42 @@ Srijan:
 - Pad variants: `_H` on the left/right sides and `_V` on top/bottom. The flow checks it, so a
   pad move is the one-word RTL change plus the `CFG(io_pads)` line.
 
-Haseeb: _(to add)_
+Haseeb:
+- Run the preflight (`tclsh flow/common/preflight.tcl`) before any tool. It checks the cell
+  names, routing layers, supply pins, die and row grid, and the macro, pad and bump coordinates in
+  `tech.tcl` and `design_config.tcl` against the real LEFs in a few seconds (not the chip-level
+  mesh, the AP straps or the PLL island boxes). Most first-week failures were names and grids it
+  now catches.
+- Copy the TSMC Lab's floorplan settings exactly: `-flip s`, an even number of rows and the
+  boundary tap cells. Without them Innovus is clean and Calibre reports `CCPC.R.1` and a floating
+  N-well. Innovus DRC is not a substitute for the Calibre deck at any step.
+- The lowest power-mesh layer has to cross the rails (M9, vertical). A horizontal lowest layer
+  lies over whole rails of the other net and blocks their via stacks.
+- At chip level the order of the power steps matters: rails with via stacking limited to M1 to M2,
+  then M10/M11, then the PLL supply islands, then M9, then the AP stripes. The pad ring's `VDD` and
+  `VSS` reach the core only through bumps, so they need the AP straps to the core mesh.
+- Pad-ring corners: the FEOL fill deck can leave a poly-free strip beside a corner cell
+  (`PO.S.25`, `PO.A.4`). `flow/pv/drv_fill_seam.tcl` moves the first fill row there. For a new die
+  size, check that `make drc` is still clean at the four corners; the fill stage's
+  `corner_fill_checked` gate only confirms that the step ran.
+- `check_connectivity` reports things that are not errors in this library. The flow classifies
+  its lines (well-layer supply pins, stripe ends, pad-ring supply pins) and gates on the rest; new
+  report lines should be classified the same way, not waived in bulk. Innovus antenna violations
+  are a warning only, and the Calibre antenna deck decides.
+- `pc_top` meets 1 GHz with about +0.1 ns of setup slack in func mode. M1 logic on `clk_core`
+  starts with that margin, and the SRAM read path (CLK→Q ≈ 0.49 ns) takes half the cycle.
+- All signal pins of the TB and DC macros are on their right edge. The M1/M2 floorplan puts
+  macros in columns that face each other across a pin channel (spec §7.2, §7.3); the TB read mux
+  and the PE logic sit in those channels.
+- The floorplan study's placeholder netlist is too small to congest any arrangement, so it ranks
+  arrangements by wire length and link length but does not give the minimum channel width
+  (D-010). Rerun `make fpstudy` on the real netlist before narrowing the channels.
+- `create_place_halo` does not find an instance object with `[ ]` in its name (IMPFP-7695), and
+  every generate-loop instance has one. The study sets the halos with `-all_macros` and reads
+  them back. In general, gate on what a command was supposed to produce, not on its return.
+- Keep clones in the home directory, not `/tmp` (open item 1), and pass `DESIGN=` on every `make`
+  line: in tcsh a `setenv DESIGN` from an earlier command selects that design with no warning
+  (only the `DESIGN=` line at the top of the stage output shows it).
 
 Lixuan:
 - The C code is the reference, not the paper. Comparing the instrumented model with upstream on

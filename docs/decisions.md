@@ -86,8 +86,46 @@ on the server and its md5 are recorded in `results/<ms>/`.
 **Why:** so that no one's work depends on files in another member's account on the server.
 
 ### D-010  Macro floorplan for M1/M2
-**Status:** reserved for task H-9  **Owner:** Haseeb
-Number kept for the floorplan-study result (`docs/milestones/M0.md`, H-9 and exit item 14).
+**Status:** proposed 2026-12-10  **Owner:** Haseeb
+- The TB macros are placed as an 8 × 8 grid of PE tiles, the three macros of a tile side by side,
+  with the tiles numbered around a closed loop (arrangement a_ring of spec §7.3). Macros stand in
+  columns that face each other in pairs across a 19.98 µm pin channel and sit back to back
+  otherwise; macro rows are 14.4 µm apart. The PLL and the DC macros are in a column on the left.
+- Core 1305.45 × 1274.112 µm (1.663 mm²). With the M0 pad-ring margins the die is about
+  1.71 × 1.67 mm. The die size is fixed when the M1 pad and bump count is (spec §2.2: TBD,
+  Srijan, M1 day 2).
+- RTL: PE i sits in tile i, so the PE order around the array is the loop order. The macro
+  placement rules of spec §7.2 apply to M1 and M2.
+- The spine arrangement (b) and the serpentine tile order (a, c) are rejected. The same grid with
+  14.94 µm channels (c_ring, core 1.500 mm²) is the fallback if area has to come down.
+
+**Why:** measured with `make fpstudy` on the S-9 placeholder netlist (192 TB macros, 8 DC
+macros, PLL, PE chain closed into a ring; 31,554 µm² of logic), placement and early global route
+only, Innovus 25.1, 2026-12-07, reports in `results/m0/floorplan_study/`:
+
+| | Core area | Tile links, longest / wrap (µm) | Early-route wire length | Overflow H / V | Worst setup slack without the core reset net (ss −40 °C / ss 125 °C) |
+|---|---|---|---|---|---|
+| a | 1.663 mm² | 158 / 1109 | 2.02 m | 0.00 % / 0.00 % | +0.290 / +0.216 ns |
+| a_ring | 1.663 mm² | 158 / 158 | 1.86 m | 0.00 % / 0.00 % | +0.423 / +0.394 ns |
+| b | 1.652 mm² | 502 / 502 | 4.28 m | 0.00 % / 0.02 % | +0.326 / +0.265 ns |
+| c | 1.500 mm² | 149 / 1040 | 1.88 m | 0.00 % / 0.00 % | +0.400 / +0.366 ns |
+| c_ring | 1.500 mm² | 149 / 149 | 1.72 m | 0.00 % / 0.00 % | +0.471 / +0.456 ns |
+
+- b needs more than twice the wire of the grids for the same netlist, with no useful area gain
+  (0.7 % under a, 10 % over c).
+  Stacking the three macros of a tile makes the two links between the tile rows 502 µm long.
+- The loop order removes the one long link of the serpentine (PE 63 back to PE 0, more than
+  1 mm across the array) at no cost in area, and gives less wire and more slack in both grids.
+- c_ring is slightly better than a_ring on every measured number and 0.16 mm² smaller, but it
+  has no cell area between macro rows and 10.8 µm of placeable channel instead of 15.84. The
+  study cannot show that this is enough: logic, boundary cells and taps together fill 11 to 14 %
+  of the area outside macros and halos (the placeholder logic alone 5 to 7 %), so no arrangement
+  shows congestion, and the size of the real PE,
+  read-mux and traceback logic is not known yet. a_ring keeps the wider channels until it is.
+  Rerun `make fpstudy` on the real netlist before narrowing to c_ring.
+- The slack figures are for a placed netlist with an ideal clock and no buffering, without the
+  core reset net. They compare arrangements and say nothing about timing closure. No power grid
+  was built in the study.
 
 ### D-011  No hold checks on clock-domain crossings
 **Status:** accepted 2026-12-07 (proposed 2026-12-05)  **Owner:** Srijan, Haseeb
