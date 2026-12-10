@@ -47,7 +47,7 @@ What the C model does with it is in [dump_format.md](dump_format.md) §6.4.
 | `spi_miso` | out | PDCDG_* | 0 while `spi_cs_n` = 1 |
 | `pll_lock` | out | PDCDG_* | PLL LD, unsynchronized |
 | `heartbeat` | out | PDCDG_* | core clock / 2^(5 + CTRL[7:4]), proves the core clock runs (§3.1) |
-| `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | counts TBD (Haseeb, H-8, M0 day 12) |
+| `VDD`/`VSS`, `VDDPST`, PLL `AVDD`/`DVDD` | power | PVDD1CDGM_* / PVDD2CDGM_* / bumps | 2 × `PVDD1CDGM_V` (core supply) and 2 × `PVDD2CDGM_V` (I/O supply `VDDPST`), one of each on the bottom and on the top side. Bumps: 2 `VDD`, 2 `VSS` and 2 `VDDPST` routed to the pad ring; 5 `VDD` and 5 `VSS` on the core mesh; 1 `AVDD` and 1 `DVDD` on the PLL supply islands (§7.1) |
 
 Pad tie-offs (TSMC `Lab/Design/top/rtl/IO_PAD.v`): input `I=0 OEN=1 IE=1`, read `C`;
 output `OEN=0 IE=0`, drive `I`. `_H` vs `_V` variant: by pad-ring side, `_H` on the left and
@@ -225,6 +225,81 @@ Synchronizer first stages are named `*_sync_q1` (`sync2`: `data_sync_q1`, `reset
 asynchronous data by design), and LEC and the SDC find them by that name.
 
 ## 7. Physical constraints
-TBD (Haseeb, H-8 and H-9, M0 day 12): die size, pad-ring side assignment, bump map, PLL
-placement, macro placement rules, power-grid layers, keep-outs. Floorplan study result (task H-9)
-goes here.
+
+Owner: Haseeb. The floorplan values below are set in `flow/common/design_config.tcl` (`CFG(...)`)
+and `flow/common/tech.tcl` (`TECH(...)`), or derived from them and the macro LEFs (§7.3:
+`flow/common/fp_study.tcl`). Those files are the source; this section explains them.
+
+### 7.1 M0 pipe-cleaner (`pc_top`), as implemented (DRC, antenna and LVS clean)
+
+| Item | Value | Notes |
+|---|---|---|
+| Die | 1043.64 × 1042.56 µm | TSMC Lab die less four bump pitches, on the site (0.09) and row (0.576) grid |
+| Core | 644.04 × 646.272 µm, margins 199.8 (left, right) and 198.144 (bottom, top) | 1122 rows; the lowest row is R0 and the floorplan is created with `-flip s` |
+| Signal pads | left, bottom to top: `pll_pd`, `pll_bypass`, `ref_clk`, `rst_n`; right: `heartbeat`, `pll_lock`, `spi_miso`, `spi_mosi`, `spi_cs_n`, `spi_sclk` | all `PDCDG_H` (§2.1); positions in `CFG(io_pads)` |
+| Supply pads | bottom and top: one `PVDD1CDGM_V` and one `PVDD2CDGM_V` each | corners `PCORNER` × 4, `PFILLER*` between the pads |
+| Bumps | two 4 × 4 arrays of `PAD80APB_LF_BU` on a 214 µm pitch, centres from (147.28, 146.476) and (254.28, 253.476) | 16 routed to pads on AP (10 signals, 2 `VDD`, 2 `VSS`, 2 `VDDPST`); 12 tied down through AP stripes: 5 `VDD` and 5 `VSS` to the core mesh (two of the `VSS` are the PLL's ground bumps), `AVDD` and `DVDD` to the PLL supply islands; 4 unassigned; `CFG(bump_assign)` |
+| PLL `u_clk_rst_gen/u_pll` | (244.98, 225.792), R180, keep-out 10.08 × 10.368 µm | orientation and keep-out of the TSMC Lab; its `AVDD` and `DVDD` are two islands cut out of the M10/M11 mesh over its left third |
+| SRAM `u_pc_core/u_sram/u_mem` | (648.9, 497.664), R0, halo 2.0 µm | |
+| Power grid | M1 rails; M9 vertical, 0.45 wide, pitch 14.4, not over the PLL; M10 horizontal, 2.7 wide, pitch 9.216; M11 vertical, 7.2 wide, pitch 20; AP stripes from the mesh bumps and three AP straps (`CFG(ap_ties)`) that join the pad-ring supplies to the core mesh | M10/M11 phase is fixed to the PLL |
+| Signal routing | M2 to M9; clock trunks on M8 to M9 (`TrunkNDR`, shielded), leaves on M4 to M7 (`LeafNDR`) | |
+
+### 7.2 Rules for placing macros (all milestones)
+
+- Macro origins are on the site and row grid measured from the core corner; only R0, R180, MX and
+  MY are allowed (FinFET macros cannot be rotated by 90°). The preflight checks both.
+- The core has an even number of rows, its lowest row is R0 (`-flip s`) and the boundary tap
+  cells are placed, as in the TSMC Lab. Without these Calibre reports `CCPC.R.1` and a floating
+  N-well that Innovus does not see.
+- SRAM halo 2.0 µm (`CFG(macro_halo)`); PLL keep-out as in §7.1 (`TECH(pll_halo)`).
+- `TS1N16ADFPCLLLVTA128X64M4SWSHOD` is 25.745 × 143.856 µm and has all 210 signal pins on its
+  right edge (M1 to M3), with its supply pins on M4. A macro therefore needs logic on its pin side
+  only: two macros face each other across one shared pin channel (R0 on the left, MY on the
+  right), and their other sides may sit back to back.
+- New pads follow §2.1: `_H` on the left and right sides, `_V` on the bottom and top.
+- The fill stage moves the first row of FEOL fill beside each pad-ring corner
+  (`flow/pv/drv_fill_seam.tcl`). For a new die size, check that `make drc` is still clean at the
+  four corners: the fill stage's `corner_fill_checked` gate only confirms that the step ran.
+
+### 7.3 M1/M2 macro floorplan (task H-9, D-010)
+
+The study places the macro set of the full chip (192 TB macros, 8 DC macros, the PLL) on the
+placeholder netlist `rtl/pc/fp_study_top.sv`, without pads, and compares arrangements on core
+area, channel width, the length of the PE-to-PE links, wire length, early global-route congestion
+and the slack of the placed, unoptimized netlist. `make syn MS=m0 DESIGN=fp_study_top`, then
+`make fpstudy` (`FP_ARR=a_ring` for one arrangement). The arrangements are `CFG(fp_study_arrs)`:
+
+| | Arrangement | Core (µm) | Core area | Pin channel (placeable) | Other channel (placeable) |
+|---|---|---|---|---|---|
+| a, a_ring | 8 × 8 grid of PE tiles, the three macros of a tile side by side; PLL and DC macros in a column on the left | 1305.45 × 1274.112 | 1.663 mm² | 19.98 (15.84) | 14.4 (9.792) between macro rows |
+| b | two rows of 32 tiles with a logic spine between them, the three macros of a tile stacked; PLL and DC macros in a strip at the bottom | 1228.5 × 1344.384 | 1.652 mm² | 19.98 (15.84) | 60.48 (55.872) spine |
+| c, c_ring | as a, with narrower channels | 1244.97 × 1204.992 | 1.500 mm² | 14.94 (10.8) | 4.608 (0) between macro rows |
+
+In all of them the macros stand in columns that face each other in pairs across a pin channel
+and sit back to back (4.14 µm, no cells: twice the 2.0 µm halo after it snaps to the site grid) on
+the other side. a, b and c number the tiles along a
+serpentine; a_ring and c_ring number them around a closed loop, so that the link from PE 63
+back to PE 0 of the cyclic array is also between neighbours. The macros alone are 0.887 mm² (TB
+0.711, PLL 0.130, DC 0.047; the DC macro is 28.387 × 204.960 µm with all 221 signal pins on its
+right edge, like the TB macro). If the M0 pad-ring margins (§7.1) are kept, the dies are about
+1.71 × 1.67 (a), 1.63 × 1.74 (b) and 1.64 × 1.60 mm (c), all under the Lab's 1.9 × 1.9 mm; the
+M1 pad and bump count (§2.2: TBD, Srijan, M1 day 2) may change the margins.
+
+Result (2026-12-07, Innovus 25.1, placement and early global route, no optimization, no power
+grid; 31,554 µm² of logic; reports and pictures in `results/m0/floorplan_study/`):
+
+| | Tile links, mean / longest / wrap (µm) | Early-route wire length | Overflow H / V | Worst setup slack without the core reset net (ss −40 °C / ss 125 °C) |
+|---|---|---|---|---|
+| a | 119 / 158 / 1109 | 2.02 m | 0.00 % / 0.00 % | +0.290 / +0.216 ns |
+| a_ring | 123 / 158 / 158 | 1.86 m | 0.00 % / 0.00 % | +0.423 / +0.394 ns |
+| b | 46 / 502 / 502 | 4.28 m | 0.00 % / 0.02 % | +0.326 / +0.265 ns |
+| c | 111 / 149 / 1040 | 1.88 m | 0.00 % / 0.00 % | +0.400 / +0.366 ns |
+| c_ring | 115 / 149 / 149 | 1.72 m | 0.00 % / 0.00 % | +0.471 / +0.456 ns |
+
+Tile links are centre to centre of the tiles' macros. The slack leaves out the unbuffered core
+reset net, which otherwise sets the worst path in every arrangement (−2.1 to −9.2 ns, depending
+on where the reset synchronizer lands). Decision (D-010, accepted 2026-12-10): a_ring, core
+1305.45 × 1274.112 µm. Logic, boundary cells and taps together fill 11 to 14 % of the area outside
+macros and halos (the placeholder logic alone 5 to 7 %), so no arrangement shows congestion and
+the study does not give the minimum channel width; rerun it on the real netlist before narrowing
+the channels to those of c_ring.

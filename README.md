@@ -43,6 +43,7 @@ If you cloned without `--recurse-submodules`, run `git submodule update --init` 
 | `make power` | Voltus power | `flow/power/run.sh` (Haseeb) |
 | `make fill` / `make drc` / `make lvs` | Calibre dummy fill / DRC + antenna / LVS | `flow/pv/run_*.sh` (Haseeb) |
 | `make gls` | SDF gate-level simulation | `flow/gls/run.sh` (Lixuan) |
+| `make fpstudy` | Macro floorplan study on the placeholder netlist (`FP_ARR=a_ring` for one arrangement) | `flow/pnr/run_fp_study.sh` (Haseeb) |
 | `make signoff` | syn → pnr → lec → rc → sta → fill → drc → lvs | |
 
 `MS=m0|m1|m2|m3` selects the milestone (default `m0`). Each stage runs in `runs/$MS/<stage>/`
