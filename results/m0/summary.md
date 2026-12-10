@@ -1,36 +1,38 @@
 # M0 results: pipe-cleaner chip `pc_top`
 
-**Status: draft, not signed off.** This file is E-4 step 3 ([docs/milestones/M0.md](../../docs/milestones/M0.md)).
-The numbers below come from Srijan's fresh-clone check run. The open items at the end must be
-closed, the run repeated at the commit that gets the `m0` tag, and this file updated from that run.
+**Status: signed off 2026-12-10.** This file is E-4 step 3 ([docs/milestones/M0.md](../../docs/milestones/M0.md)).
+Every number below comes from the final fresh-clone run at `c5c7c32`, and all 15 exit-checklist
+items pass. The final layout's path and md5 are in [pc_top.gds.md5](pc_top.gds.md5). The `m0` tag
+goes on the commit that adds this version of the file, which changes nothing outside `results/m0/`.
 
 ## The run these numbers come from
 
 | | |
 |---|---|
-| Commit | `3576b33` on `rtl/m0-closeout` = `main` (`dcd7555`) + comment/doc fixes and the `fp_study_top` flow entry; `pc_top` RTL and constraints unchanged from `main` |
-| Where | `ecs04`, user `sg9109`, fresh clone in `/tmp/sg9109/m0check`, `THREADS=16`, 2026-12-05 |
-| Commands | E-4 step 1: `make check-env` (bash and tcsh), `model-test`, `regress SUITE=unit`, `regress SUITE=chip`, then each `make signoff` stage (`syn pnr lec rc sta fill drc lvs`) and `make gls`, all with `MS=m0 DESIGN=pc_top` |
+| Commit | `c5c7c32` (`docs/m0-pd`), merged into `main` as `ed909b0` (PR #16) with the same tree, `ab87bd6` |
+| Where | `ecs04`, user `sg9109`, fresh clone in `~/m0check` (NFS home), `THREADS=16`, 2026-12-10, 14:15 to 15:10 |
+| Commands | E-4 step 1 as written: `make check-env` (bash, zsh and tcsh), `make model-test`, `make regress SUITE=unit`, `make regress SUITE=chip`, `make signoff MS=m0 DESIGN=pc_top`, `make gls MS=m0 DESIGN=pc_top`. Every command passed |
+| Earlier run | 2026-12-05 at `3576b33` in `/tmp/sg9109/m0check`: the same design numbers, but `make pnr` failed its log check under `/tmp` and GLS was not yet fixed (items 1 and 2 below) |
 
 ## Exit checklist
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 and lx2349 (2026-12-05) in both shells; ak13118 PASS in tcsh on `ecs03` (2026-12-05) and in bash (reported 2026-12-10) | All |
-| 2 | `make model-test` | PASS | Lixuan |
+| 1 | `make check-env`, bash/zsh and tcsh | PASS for sg9109 in bash, zsh and tcsh in this run; lx2349 in both shells (2026-12-05); ak13118 in tcsh on `ecs03` (2026-12-05) and in bash (reported 2026-12-10) | All |
+| 2 | `make model-test` | PASS, including the 10,000-pair equivalence with upstream | Lixuan |
 | 3 | Dump format frozen | done (81cf047) | Lixuan |
-| 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-011 (amends §6.1) accepted 2026-12-07 | All |
+| 4 | Spec v1.0, D-001…D-009 | done (27daa02, db0eb5a). D-010 accepted 2026-12-10; D-011 (amends §6.1) accepted 2026-12-07 | All |
 | 5 | `regress SUITE=unit` | PASS, 6 of 6 | Lixuan |
 | 6 | `regress SUITE=chip` | PASS, 5 of 5 | Lixuan |
-| 7 | `syn`: no unmapped/unresolved, no latches, setup met | PASS (0 unresolved, 0 latches, +450 ps over 3 setup views) | Haseeb |
-| 8 | `pnr`: 0 DRC/connectivity, timing met | Design PASS (every gate). The stage fails its log check when run under `/tmp`, and passes in a home directory: open item 1 | Haseeb |
-| 9 | `lec`: RTL ≡ syn ≡ routed | PASS: rtl2syn 582 equivalent points, syn2route 582, 0 non-equivalent/aborted | Lixuan |
-| 10 | `rc sta`: setup and hold met, no unconstrained endpoints | PASS (table below); 0 unexpected unconstrained endpoints (9 waived in `CFG(unconstrained_ok)`) | Haseeb |
-| 11 | `fill drc`: 0 DRC, 0 antenna on the filled layout | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks | Haseeb |
+| 7 | `syn`: no unmapped/unresolved, no latches, setup met | PASS (0 unresolved, 0 latches, +449.6 ps worst setup slack over 3 setup views) | Haseeb |
+| 8 | `pnr`: 0 DRC/connectivity, timing met | PASS: 0 Innovus DRC violations, 0 real connectivity problems, setup and hold met in all 7 P&R views; no timing-graph backup errors (item 1) | Haseeb |
+| 9 | `lec`: RTL ≡ syn ≡ routed | PASS: rtl2syn 582 equivalent points, syn2route 582; 0 non-equivalent, aborted or uncompared | Lixuan |
+| 10 | `rc sta`: setup and hold met, no unconstrained endpoints | PASS in all 8 views (table below); 0 unexpected unconstrained endpoints (9, all listed in `CFG(unconstrained_ok)`) | Haseeb |
+| 11 | `fill drc`: 0 DRC, 0 antenna on the filled layout | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 12 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
-| 13 | `gls`: chip tests with SDF, ss max and ff min | **FAIL** in this run, see open item 2. With the fix described there, Lixuan's run passes 10 of 10; to be confirmed in the final run | Lixuan |
+| 13 | `gls`: chip tests with SDF, ss max and ff min | PASS: 10 of 10, 0 timing violations in operation (table below) | Lixuan |
 | 14 | Macro floorplan study (spec §7, D-010) | done: five arrangements run with `make fpstudy` (2026-12-07), result in spec §7.3 and `results/m0/floorplan_study/`; D-010 accepted 2026-12-10 (8 × 8 tile grid in loop order, core 1305.45 × 1274.112 µm) | Haseeb (+Srijan) |
-| 15 | This file; GDS path and md5 | draft; md5 not yet recorded | All |
+| 15 | This file; GDS path and md5 | done: this file and [pc_top.gds.md5](pc_top.gds.md5) | All |
 
 ## Implementation
 
@@ -40,7 +42,7 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 | I/O | 10 signal pads (all `PDCDG_H`, left and right sides), 2 `PVDD1CDGM` + 2 `PVDD2CDGM`, 4 corners, 730 pad fillers; 32 bumps (4 × 4 × 2), 13 AP routes |
 | Macros | 1 × `TS1N16ADFPCLLLVTA128X64M4SWSHOD`, 1 × `N16ADFP_PLL` |
 | Cell area (post-route) | 151,245 µm² in total: PLL ≈ 129,600, pads 10 × 1,650, SRAM 3,698, `pc_core` logic ≈ 1,390 |
-| Std-cell placement density | 0.39 % (the die is set by the pads and bumps, not by the logic) |
+| Std-cell placement density | 0.55 % (Innovus post-route density; the die is set by the pads and bumps, not by the logic) |
 | Instances | 2,651 logical; 127,917 with physical cells (104,313 fillers and decaps, 9,918 endcaps, 10,293 taps) |
 
 ### Timing, Tempus with Quantus SPEF (worst slack, ns)
@@ -55,32 +57,37 @@ closed, the run repeated at the commit that gets the `m0` tag, and this file upd
 func = core on the 1 GHz PLL clock, bypass = core on the 25 MHz reference. Post-route Innovus
 agrees to within 2 ps.
 
-### Gate-level simulation (`pc_top` tests enabled in `verif/regress/gls.list` for this run only)
+### Gate-level simulation (`make gls MS=m0 DESIGN=pc_top`, SDF from Tempus)
 
 | Test | `setup_ssm40` (max) | `hold_ff125` (min) |
 |---|---|---|
 | `pc_smoke` | PASS | PASS |
 | `pc_sram` | PASS | PASS |
 | `pc_fill_checksum` (PLL mode, at speed) | PASS | PASS |
-| `pc_clock` | FAIL: 192 `$width` violations, one event | FAIL: 247 `$width` violations, one event |
+| `pc_clock` | PASS (192 timing-check violations, all inside the reset state) | PASS (247, all inside the reset state) |
 | `pc_reset` | PASS | PASS |
 
-`pc_clock` prints `TEST PASSED` at both corners; it fails only on the timing-check count. See open item 2.
+No run has a timing violation in operation. The `pc_clock` violations are the PLL runt pulses of
+item 2, inside the reset expression of `verif/regress/gls.list`. In every run the five
+synchronizer first stages run without timing checks (`flow/gls/sync_flops.py`), as intended.
 
 ### Runtimes (wall clock)
 
 | Stage | Time | Stage | Time |
 |---|---|---|---|
-| `model-test` | 51 s | `rc` | 148 s |
-| `regress unit` | 11 s | `sta` | 55 s |
-| `regress chip` | 26 s | `fill` | 111 s |
-| `syn` | 116 s | `drc` (DRC + antenna) | 388 s |
-| `pnr` | 1,424 s | `lvs` | 18 s |
-| `lec` | 34 s | `gls` (10 simulations) | 723 s |
+| `model-test` | 57 s | `rc` | 190 s |
+| `regress unit` | 12 s | `sta` | 53 s |
+| `regress chip` | 27 s | `fill` | 111 s |
+| `syn` | 117 s | `drc` (DRC + antenna) | 391 s |
+| `pnr` | 1,550 s | `lvs` | 20 s |
+| `lec` | 34 s | `gls` (10 simulations) | 724 s |
 
-Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
+Full `signoff` 2,466 s (41 min); the whole E-4 sequence with the checks and GLS 55 min.
 
-## Open items before the `m0` tag
+## Items closed before the `m0` tag
+
+Found in the 2026-12-05 run; all closed in the final run.
+
 
 1. **`make pnr` fails its log scan.** The design passes every P&R gate, but Innovus prints
    `**ERROR: Failed to create timing graph backup dir <run dir>/innovus_temp_*/opt_timing_graph_* (error: Success)`
@@ -96,7 +103,8 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
    `flow/pnr/run.sh` stops at once, for any step range, when the run directory is under `/tmp`
    and says why (`PNR_ALLOW_TMP=1` runs there anyway), so the failure costs seconds instead of
    a whole P&R run.
-2. **GLS of `pc_top` is not enabled, and `pc_clock` fails once it is.** Lixuan's L-9.
+   **Closed:** the final run in `~/m0check` passed `make pnr` with no such message.
+2. **GLS of `pc_top` was not enabled, and `pc_clock` failed once it was.** Lixuan's L-9.
    - As committed, `verif/regress/gls.list` has the `pc_top` lines commented out, so `make gls
      MS=m0 DESIGN=pc_top` exits with "gls.list has no test for DESIGN=pc_top".
    - With them enabled, `pc_clock` has one runt pulse on `clk_core` per corner (42–50 ps high
@@ -122,14 +130,19 @@ Full `signoff` ≈ 38 min; with the checks and GLS ≈ 52 min.
      violations in operation. `pc_clock` reports 192 (`setup_ssm40`) and 247 (`hold_ff125`)
      violations inside the reset state, at 418.72 µs and 3047.98 µs, the two events above;
      the other eight runs report none at all. `make lec` passes in the same clone (rtl2syn
-     582, syn2route 582). What is left is the final run at the tagged commit.
+     582, syn2route 582).
+   - **Closed:** the final run gives the same result: 10 of 10, 0 violations in operation,
+     and 192 and 247 inside the reset state in `pc_clock` only.
 3. **Floorplan study (exit item 14):** done. The spec §2.1 power-pad counts and spec §7 are
    filled in, the study has run and D-010 is accepted (2026-12-10); `docs/flow_notes.md` (H-1) is back,
    updated to the flow as it is now (our flow and the command map; no stage-by-stage account of
    the Lab scripts).
 4. **D-011** (hold exceptions on the crossings): done, accepted 2026-12-07.
-5. **GDS:** after the final run, Haseeb records the path and md5 in `results/m0/pc_top.gds.md5`.
-   Then Srijan tags `m0` on that commit and pushes the tag.
+5. **GDS:** done. The final run was Srijan's, so the final layout is the Calibre-filled
+   `pc_top.filled.oas.gz` in `sg9109`'s clone (`~/m0check/runs/m0/fill/pc_top/outputs/`), and
+   [pc_top.gds.md5](pc_top.gds.md5) records its path and md5 (`md5sum -c results/m0/pc_top.gds.md5`).
+   The layout is not in git: it contains merged TSMC layout. Srijan tags `m0` on the commit that
+   adds this file and pushes the tag.
 
 ## Lessons for M1
 
@@ -181,7 +194,7 @@ Haseeb:
 - `create_place_halo` does not find an instance object with `[ ]` in its name (IMPFP-7695), and
   every generate-loop instance has one. The study sets the halos with `-all_macros` and reads
   them back. In general, gate on what a command was supposed to produce, not on its return.
-- Keep clones in the home directory, not `/tmp` (open item 1), and pass `DESIGN=` on every `make`
+- Keep clones in the home directory, not `/tmp` (item 1 above), and pass `DESIGN=` on every `make`
   line: in tcsh a `setenv DESIGN` from an earlier command selects that design with no warning
   (only the `DESIGN=` line at the top of the stage output shows it).
 
