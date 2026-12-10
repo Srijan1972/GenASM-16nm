@@ -1,0 +1,5 @@
+# M0 final layout (E-4 step 4): pc_top after Calibre dummy fill. DRC and antenna clean on this
+# file; LVS CORRECT on the merged layout before fill. OASIS, gzip-compressed.
+# Run: commit c5c7c32, fresh clone ~/m0check of user sg9109 on ecs04, 2026-12-10 (results/m0/summary.md).
+# Not in git: it contains merged TSMC layout. Check on the server: md5sum -c results/m0/pc_top.gds.md5
+6bd9762fbd07d2517661f88be555447f  /home/sg9109/m0check/runs/m0/fill/pc_top/outputs/pc_top.filled.oas.gz
