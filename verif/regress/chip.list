@@ -11,3 +11,6 @@ pc_reset           # short transactions, reset mid-transaction, core-only reset
 m1_smoke           # registers and a first few FILTER and WINDOW tasks (gates the m1-rtl-v1 tag)
 m1_dc_regress      # random regression, back to back, with and without stalls on both streams
 m1_corners         # the L1-1 corner cases; DC-SRAM readback over SPI
+m1_stream          # rejected headers, lost framing, backpressure, CTRL.hold, mixed lengths, stream clock rates
+m1_reset           # rst_n during a load, a DC run and traffic; the core-only reset when the PLL loses lock
+m1_pll             # a regression subset at 1 GHz, PLL mode only: the at-speed test for GLS

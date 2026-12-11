@@ -1,0 +1,2 @@
+# The DC-SRAM wrappers' behavioral models instead of the TSMC macro models.
++define+GENASM_SRAM_BEHAV

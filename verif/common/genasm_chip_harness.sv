@@ -158,6 +158,27 @@ module genasm_chip_harness;
     pack_bases(bytes, text, fill);
   endfunction
 
+  // A header with any field values and `payload` bytes after it, for the error cases of
+  // spec 4.4 (run_case() builds valid tasks). m and n are the 16-bit header fields.
+  function automatic void raw_task_bytes(ref logic [7:0] bytes[$], input logic [7:0] tag, input logic [7:0] flags,
+                                         input logic [7:0] k, input logic [15:0] m, input logic [15:0] n,
+                                         input logic [7:0] payload[$]);
+    bytes.push_back(IN_MAGIC);
+    bytes.push_back(tag);
+    bytes.push_back(flags);
+    bytes.push_back(k);
+    bytes.push_back(m[7:0]);
+    bytes.push_back(m[15:8]);
+    bytes.push_back(n[7:0]);
+    bytes.push_back(n[15:8]);
+    foreach (payload[x]) bytes.push_back(payload[x]);
+  endfunction
+
+  // Payload bytes the chip reads for a header with these lengths: ceil(m/4) + ceil(n/4).
+  function automatic int unsigned payload_size(input logic [15:0] m, input logic [15:0] n);
+    return (int'(m) + 3) / 4 + (int'(n) + 3) / 4;
+  endfunction
+
   // ---------------------------------------------------------------- expected results
   typedef struct {
     logic [7:0] tag;
@@ -167,7 +188,8 @@ module genasm_chip_harness;
   } result_t;
 
   result_t     expected[$];
-  logic [7:0]  next_tag     = 8'h00;
+  logic [7:0]  next_tag     = 8'h00;  // tag of the next task run_case() sends
+  logic [7:0]  tag_step     = 8'd1;   // added to it after every task
   int unsigned n_results    = 0;      // result records received
   int unsigned n_hits       = 0, n_misses = 0, n_rejects = 0;
   result_t     last_result;           // the last record received (as received)
@@ -250,6 +272,8 @@ module genasm_chip_harness;
   function automatic void stream_forget();
     expected.delete();
     rec.delete();
+    si_valid = 1'b0;
+    si_data  = '0;
   endfunction
 
   // ---------------------------------------------------------------- tasks from golden-model cases
@@ -286,7 +310,7 @@ module genasm_chip_harness;
       ed    = c.win[0].hit_ed;
     end
     tag      = next_tag;
-    next_tag = next_tag + 8'd1;
+    next_tag = next_tag + tag_step;
     expect_model(tag, found, ed, c.name);
     task_bytes(bytes, tag, mode, c.k, c.pattern, c.text, fill);
     send_bytes(bytes);
