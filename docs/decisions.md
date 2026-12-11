@@ -140,3 +140,81 @@ only, Innovus 25.1, 2026-12-07, reports in `results/m0/floorplan_study/`:
 limits apply, spec §6.1) leaves the crossings timed for hold against the nearest edge of the
 other clock. That relation does not exist between asynchronous clocks, and hold fixing would pad
 the crossings with delay cells for nothing. Added by Haseeb during `pc_top` signoff (70f1a64).
+
+### D-012  M1 DC variant and input limits
+**Status:** proposed 2026-12-10  **Owner:** Srijan
+- The M1 chip computes GenASM-DC for one-word patterns: **m ≤ 64** (`PAT_MAX`), **n ≤ 16384**
+  (`TEXT_MAX`), any k from 0 to 255. Each task chooses the start value of R in its header
+  (spec §4.2, FLAGS bit 0); the two modes differ by one 2:1 multiplexer per PE:
+  - **FILTER** (0): `R[d]` starts at all ones << d, as upstream `genasm_filter.c`. Reference:
+    `genasm_filter_dump`. This is the M1 filter: option (b) of M1.md S1-1.
+  - **WINDOW** (1): `R[d]` starts at all ones, the aligner's DC. With n ≤ W = 64 the result is
+    `genasm_dump`'s window 0 (`HIT 0` / `MISS 0`): option (a). M2's windows use this mode.
+- Result: the smallest d ≤ k whose final `R[d]` has a 0 at bit m−1 (`RESULT ed` of the filter,
+  `HIT 0 ed` of the aligner), or no match. Bit for bit, for every k: the filter does not cap k,
+  and the aligner's min(k, W) gives the same answer because m ≤ 64 = W.
+- **Level-m rule.** After any text base, `R[d]` has 0s in bits 0 .. d−1 (the I term shifts a 0
+  into every level). So `R[m]` always has a 0 at bit m−1, and a task with k ≥ m always hits at
+  some d ≤ m. The chip computes levels 0 .. min(k, m−1) only, at most 64 = `NUM_PE`, and reports
+  ed = m when none of them hits and k ≥ m. The cyclic array therefore never wraps, in M1 or for
+  M2's windows: no intermediate R goes through the DC-SRAM. `dc_array` keeps ports for more
+  passes so that a smaller `NUM_PE` can be verified (M1.md S1-4) and tried in P&R; `dc_ctrl`
+  reports `LIMIT` (spec §4.3) in such a build when a task needs more levels than it has.
+- **No reset on R and oldR.** The first token of every pass makes each PE load its level's start
+  value, so R, oldR, the bitmasks and the text words are written before they are used, also
+  after a core-only reset (spec §6.2, §8.1). They need neither the synchronous reset of M1.md
+  S1-3 nor its 8,192-flop reset net; D-002 still holds for everything that has a reset.
+- **Text buffer.** DC processes the text from its last base, so the whole text is stored before
+  DC starts. Two task slots, each with one DC-SRAM half (4 TS6 macros, 512 words of 32 bases =
+  16384 bases): one task loads while the other runs (spec §8.2).
+- Only text bases 0 .. m−1+min(k, m−1), at most 127 of them, can change the result (going one
+  base further back costs a pattern bit or a level). The chip still runs over the whole text as
+  the C model does, so the array reproduces the dumps' R for every (i, d) and the text-buffer
+  path that M2 needs is used. The rest of the text is invisible in the results, so a chip-level
+  test reads it back over SPI (spec §3.2, 0x000–0x0FF) to check the DC-SRAM banks.
+- Option (c), multi-word patterns (the plan's 100 bp and 250 bp filter sets), is not in M1:
+  multi-cycle PEs, a multi-word `dump2hex.py` and their tests do not fit the 10 days. Those sets
+  run on M2's windowed aligner.
+- Consequences. Lixuan's vectors (L1-1): `genasm_filter_dump` cases with m ≤ 64 (FILTER), and
+  `genasm_dump` cases with n, m ≤ 64 compared on window 0 (WINDOW); `dump2hex.py` is unchanged.
+  `dump_format.md` §6 item 2 is answered. For M2: a window whose edit distance is m_w = 64 hits
+  at level 64, which a 64-PE array does not compute in one pass; the traceback from it needs a
+  decision in M2 (one extra pass, or a special case).
+- Supersedes the "proposed" `TEXT_MAX` = `PAT_MAX` = 65535 of spec v1.0 §1 (16-bit header
+  fields stay, spec §4.2).
+**Why:** (a) alone limits the chip to 64-base texts and is not a filter; (b) is the plan's M1
+function, and with the WINDOW start value the same datapath is (a) and M2's DC; (c) covers the
+plan's filter sets but costs more RTL and verification than M1 has. The level-m rule removes
+the wrap and the K_MAX + 1 = 65th level from M1. Checked on 2026-12-10 against the C model:
+every R and oldR of 99 dumps (FILTER and WINDOW, m = 1 to 64, k = 0 to 200) with `NUM_PE` = 64,
+32, 16 and 8, and 119 tasks through the pads of `genasm_top` (dev testbenches, not yet L1-x).
+
+### D-013  M1 chip interface: pads, registers, streams, DC-SRAM map
+**Status:** proposed 2026-12-10  **Owner:** Srijan
+- **Pads (spec §2.2):** 31 signal pads: the 10 of M0, a stream clock `stream_clk` for both
+  streams (from the host, ≤ 100 MHz), an 8-bit input stream (`si_data[7:0]`, `si_valid`,
+  `si_ready`) and an 8-bit output stream (`so_data[7:0]`, `so_valid`, `so_ready`), valid/ready
+  on both. Proposed sides: clock, reset and PLL pads left (next to the PLL, D-010), SPI right,
+  input stream bottom, output stream top; Haseeb fixes them in D-014 (one bit per pad in
+  `genasm_top.sv`).
+- **Input width 8, not 16.** 8 bits at 100 MHz carry 400 Mbases/s, 2.5× less than the array
+  (one base per cycle at 1 GHz) and about GenASM's per-accelerator rate (plan §7.3). 16 bits
+  would add 8 pads (39) and a wider parser, while a host can already cut the text to the at most
+  127 bases that decide the result (D-012, spec §4.2). Revisit in M3 with the measured
+  utilization (`DC_CYCLES`, spec §3.2).
+- **Registers (spec §3.2):** `ID` = "GEN1"; `SCRATCH`, `STATUS` and `CTRL` stay at their M0
+  addresses; k and the mode are per task in the stream header, not registers; `CTRL.hold` stops
+  new tasks; counters `TASKS_IN`, `TASKS_OUT`, `SYNC_DROPS`, `REJECTS`; `LAST_RESULT`;
+  `LAST_CYCLES` (core cycles of the last DC run) and `DC_CYCLES` for the throughput numbers;
+  0x000–0x0FF read one DC-SRAM bank (bring-up and tests, D-012).
+- **Stream format (spec §4):** 8-byte task header (MAGIC 8'hA5, TAG, FLAGS, K, 16-bit M and N),
+  then the pattern and the text, 4 bases per byte, first base in bits 1:0. A byte that is not
+  MAGIC where a header must start is dropped and counted. A header with bad lengths or flags is
+  rejected: its payload is skipped and its result says so, so results stay one per header and in
+  order. Result record: 4 bytes, MAGIC 8'h5A, TAG, STATUS, ED.
+- **DC-SRAM map (spec §8.2):** two halves of 4 banks; slot s keeps its text in half s.
+- **Stream-domain reset (spec §6.2):** `reset_sync` on `stream_clk` of the core's reset request
+  `rst_n & (pll_lock | pll_bypass)`, so both sides of each async FIFO reset together, also when
+  the PLL loses lock; the gate-level reset expression stays that of `pc_top`.
+**Why:** the plan's pad budget (§7.3) and the facts of D-012. Every field has a check in the
+host's path (MAGIC, TAG, reject record), so a host error costs one task, not the stream.
