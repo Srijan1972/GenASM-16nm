@@ -12,7 +12,8 @@
 // CDC: the gray pointers cross through sync2 (flops *_sync_q1/_q2). The storage is written in
 // wclk and read combinationally in rclk; an entry is only read after its write pointer has been
 // synchronized, so it is stable by then. The SDC bounds fifo_mem -> rclk paths with
-// set_max_delay -datapath_only. The storage is flops; M1 sizes are small.
+// set_max_delay -ignore_clock_latency and cuts their hold check (D-011; genasm_top.sdc, spec
+// section 6.3). The storage is flops; M1 sizes are small.
 //
 // Reset values follow D-002 (async clear only): the empty flag is stored inverted (rnempty_q).
 
