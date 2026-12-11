@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (task E-3) |
-| Status | frozen: changes need a `docs/decisions.md` entry |
-| Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb |
+| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note (Lixuan) and §7.4 (Haseeb, D-014) to come |
+| Status | 1.0 frozen; the v1.1 sections are drafts until the `docs: freeze spec v1.1` commit |
+| Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb · §8 Srijan |
 
 Rules: every **TBD** has an owner's name and a date next to it. Since the freeze, changes need a
 `docs/decisions.md` entry and a note to the other two members. Values below come from the
@@ -22,12 +22,17 @@ execution plan unless a `docs/decisions.md` entry says otherwise.
 | `O` | 24 | window overlap |
 | `K_MAX` | 64 | largest per-window error threshold (the C code uses min(k, W)) |
 | `BASE_W` | 2 | bits per base: **A=2'b00, C=2'b01, G=2'b10, T=2'b11** (matches the bitmask order A,C,G,T in `generatePatternBitmasksACGT`) |
-| `TEXT_MAX`, `PAT_MAX` | 65535 | longest text region / pattern one task accepts: 16-bit length fields in the task header (§4). Covers the 100 bp and 250 bp short-read sets and PBSIM long reads (~10 kbp). The windowed design only buffers a few windows, so the limit is the header field, not memory. Srijan confirms it when §4 is written (M1 day 2) |
+| `TEXT_MAX` | 16384 | longest text one M1 task accepts: one DC-SRAM half of 512 words × 32 bases (§8.2, D-012). The header field is 16 bits (§4.2); M2 may raise the limit with its windowed text buffer |
+| `PAT_MAX` | 64 | longest pattern one M1 task accepts: one bitvector word (D-012). M2's windows take longer patterns |
 
-The package also defines the SRAM geometry (`SRAM_ROWS` = 128, `SRAM_AW` = 7, `SRAM_DW` = 64),
-the SPI message fields (`SPI_OP_W` = 2, `SPI_ADDR_W` = 10, `SPI_DATA_W` = 32, `SPI_MSG_W` = 44)
-and the types `bv_t`, `base_t`, `tb_op_t` (M=0, S=1, D=2, I=3, the codes of the dump's `tb.hex`)
-and `spi_op_t`. Write each parameter as `localparam int NAME = <decimal>;` on its own line:
+The package also defines the SRAM geometry (`SRAM_ROWS` = 128, `SRAM_AW` = 7, `SRAM_DW` = 64,
+`DC_BANKS` = 8, `DC_AW` = 10), the SPI message fields (`SPI_OP_W` = 2, `SPI_ADDR_W` = 10,
+`SPI_DATA_W` = 32, `SPI_MSG_W` = 44), the stream constants of §4 (`STREAM_W` = 8,
+`STREAM_HDR_BYTES` = 8, `STREAM_RES_BYTES` = 4, `STREAM_IN_MAGIC` = 165 = 8'hA5,
+`STREAM_OUT_MAGIC` = 90 = 8'h5A, `RX_FIFO_DEPTH` = `TX_FIFO_DEPTH` = 8), the types `bv_t`,
+`base_t`, `tb_op_t` (M=0, S=1, D=2, I=3, the codes of the dump's `tb.hex`), `spi_op_t`,
+`tok_kind_t` (§8.3) and `res_status_t` (§4.3), and the start-value codes `DC_FILTER` = 0 and
+`DC_WINDOW` = 1 (§4.2). Write each parameter as `localparam int NAME = <decimal>;` on its own line:
 `model/tools/gen_params.py` turns exactly that form into `runs/model/include/params.h`.
 
 Non-ACGT input (e.g. `N`): not supported (Lixuan). A base is 2 bits, so the chip cannot
@@ -59,10 +64,35 @@ another side with a one-word change. The M0 floorplan (`CFG(io_pads)` in
 The top-level ports are `input`/`output` connected to the pads' bidirectional `PAD` pins, as in
 TSMC's `N16_ADFP.v`; Genus reports these nets as having multiple drivers, which is expected.
 
-### 2.2 GenASM chip (M1+)
-TBD (Srijan, M1 day 2): SPI (4), stream in (8 data + valid + ready + clock), stream out (8 +
-valid + ready), ref clock, reset, PLL control and lock, test/bypass pins. Total signal pads: TBD
-(Srijan, M1 day 2). The M0 pads (§2.1) carry over unchanged.
+### 2.2 GenASM chip (M1+, `rtl/top/genasm_top.sv`; D-013)
+
+31 signal pads: the 10 of M0 (§2.1, unchanged) and 21 for the streams.
+
+| Pad signal | Dir | Proposed side | Notes |
+|---|---|---|---|
+| `ref_clk`, `rst_n`, `pll_bypass`, `pll_pd` | in | left | as §2.1 |
+| `pll_lock`, `heartbeat` | out | left | as §2.1 |
+| `spi_sclk`, `spi_cs_n`, `spi_mosi` | in | right | as §2.1 |
+| `spi_miso` | out | right | as §2.1 |
+| `stream_clk` | in | bottom | clock of both streams, from the host, ≤ 100 MHz (`clk_stream`, §6.1). Must run whenever the chip leaves reset (§6.2) |
+| `si_data[7:0]`, `si_valid` | in | bottom | input stream: task bytes (§4) |
+| `si_ready` | out | bottom | input stream: 1 = the chip takes the byte at the next rising `stream_clk` edge if `si_valid` = 1 |
+| `so_data[7:0]`, `so_valid` | out | top | output stream: result bytes (§4.3) |
+| `so_ready` | in | top | output stream: 1 = the host takes the byte |
+| supplies | power | | as §2.1; the count of `PVDD1CDGM`/`PVDD2CDGM` pairs for 31 signal pads is Haseeb's (D-014) |
+
+All pads are `PDCDG_H`/`PDCDG_V` with the §2.1 tie-offs. The sides are a proposal: clock, reset
+and PLL next to the PLL (left column of D-010), SPI on the right, the input stream on the bottom
+and the output stream on the top. `genasm_top.sv` has one `H_<SIGNAL>` bit per pad (`H_SI_DATA`
+and `H_SO_DATA` are 8-bit vectors), and Haseeb's floorplan (§7.4, D-014) decides.
+
+**Stream timing at the pins.** Both streams are synchronous to `stream_clk`: a byte moves at a
+rising edge at which `valid` and `ready` are both 1. The host drives `si_data`, `si_valid` and
+`so_ready` from the rising edge, valid 0.5 to 3.0 ns after it, and samples `si_ready`, `so_data`
+and `so_valid` at the next rising edge with 3.0 ns setup and 0.5 ns hold
+(`flow/syn/constraints/genasm_top.sdc`). The chip drives its three outputs from registers.
+`si_valid` may be held at 1 for a byte until `si_ready` is 1; `so_ready` may be 0 for any time.
+At 100 MHz the input stream carries 100 MB/s = 400 Mbases/s (§4.5).
 
 ## 3. SPI protocol and register map
 
@@ -139,15 +169,97 @@ carries `{2'b10, addr, data}`. Check the echoed `op`/`addr` to detect a dropped 
 type that limits M1/M2 timing, and to give the gate-level simulation an at-speed test. Every SRAM
 input comes straight from a flop and `rdata` is registered with no logic in front.
 
-### 3.2 GenASM register map (M1+)
-TBD (Srijan, M1 day 2): k, W/O (if programmable), mode (filter / align), start, busy/done, error
-counters. The ID register stays at 0x100 with a new value.
+### 3.2 GenASM register map (M1+, `rtl/top/genasm_core.sv`; D-013)
 
-## 4. Stream format (M1+)
-TBD (Srijan, M1 day 2): framing of a task (header with lengths and k, then text bases, then
-pattern bases, 4 bases per byte), output (edit distance; then CIGAR characters in M2), and
-backpressure. Lengths are 16-bit fields (§1 `TEXT_MAX`, `PAT_MAX`). The streams cross into the
-core through `rtl/common/async_fifo.sv`.
+The SPI protocol of §3.0 is unchanged. Tasks come over the input stream (§4); k and the start
+value are per task in the header, so there is no "start" or k register. The registers configure,
+observe and count.
+
+| Addr | Name | Access | Reset | Description |
+|---|---|---|---|---|
+| 0x000–0x0FF | `DC_SRAM` | RO | X | the DC-SRAM bank selected by `CTRL[10:8]` as 256 × 32-bit halves: `addr[7:1]` = row, `addr[0]` = half (0 = bits 31:0). Read only while `STATUS.idle` = 1; while `dc_busy` = 1 it reads 0. Writes are ignored (the echo is still the write data). Contents are undefined after any reset (§6.2). For bring-up and tests: text beyond base m−1+min(k, m−1) never changes a result (D-012), so only this read shows what the banks hold |
+| 0x100 | `ID` | RO | `32'h4745_4E31` ("GEN1") | sanity check |
+| 0x101 | `SCRATCH` | RW | 0 | read-back test |
+| 0x102 | `CONFIG` | RO | `32'h4040_4000` | `{NUM_PE[7:0], PAT_MAX[7:0], TEXT_MAX[15:0]}` of this build |
+| 0x103 | `STATUS` | RO | – | bit 0 `pll_lock` (synchronized), 1 `bypass` (synchronized), 2 `rx_busy` (inside a task on the input stream), 3 `dc_busy` (a task in the runner: running, draining or result pending), 4 `tx_busy` (a result record is entering the output FIFO), 5 slot 0 full, 6 slot 1 full, 7 `idle` (bits 2 to 6 all 0) |
+| 0x104 | `CTRL` | RW | 0 | bit 0 `hold`: 1 = do not start a new task on the input stream (a task already started is finished; the FIFO then fills and `si_ready` goes to 0); bit 1 `clear`: write 1 to clear the five counters (reads 0); bits 7:4 heartbeat select (§3.1); bits 10:8 DC-SRAM bank for 0x000–0x0FF |
+| 0x105 | `TASKS_IN` | RO | 0 | task headers received (MAGIC found), rejected ones included |
+| 0x106 | `TASKS_OUT` | RO | 0 | result records handed to the output stream |
+| 0x107 | `SYNC_DROPS` | RO | 0 | bytes dropped while looking for a MAGIC byte (§4.4) |
+| 0x108 | `REJECTS` | RO | 0 | headers rejected (§4.4) |
+| 0x109 | `LAST_RESULT` | RO | 0 | `{8'h0, TAG, 6'b0, STATUS[1:0], ED}` of the last result record |
+| 0x10A | `LAST_CYCLES` | RO | 0 | core cycles of the last DC run, from its start to its result (§4.5) |
+| 0x10B | `DC_CYCLES` | RO | 0 | core cycles with a task in the runner since reset or `clear` (utilization) |
+| other | – | – | – | reads return 0, writes are ignored |
+
+Counters are 32 bits and wrap. Every command is answered one core cycle after it arrives, except
+a `DC_SRAM` read, which is answered when the read data returns (4 core cycles, within t_GAP).
+`heartbeat` is as in §3.1. `ID`, `SCRATCH`, `STATUS` and `CTRL` keep their M0 addresses, and
+`STATUS` bits 0 and 1 their meaning, so the M0 host procedures carry over.
+
+## 4. Stream format (M1+; D-013)
+
+`rtl/io/stream_rx.sv` and `rtl/io/stream_tx.sv`. The streams cross into the core through
+`rtl/common/async_fifo.sv` (§6.3).
+
+### 4.1 Framing and flow control
+Both streams are byte streams with valid/ready on `stream_clk` (§2.2). The input stream carries
+tasks back to back; the output stream carries one result record per task header, in the order
+of the headers. Either side may stall at any byte: the host by dropping `si_valid` or
+`so_ready`, the chip by dropping `si_ready` (its 8-byte input FIFO is full, both task slots are
+taken, or `CTRL.hold` = 1). Multi-byte fields are little-endian.
+
+### 4.2 Task
+| Byte | Field | Value |
+|---|---|---|
+| 0 | `MAGIC` | `8'hA5` |
+| 1 | `TAG` | any; echoed in the result record |
+| 2 | `FLAGS` | bit 0 `MODE`: 0 = FILTER (`R[d]` starts at all ones << d, upstream `genasm_filter.c`), 1 = WINDOW (`R[d]` starts at all ones, the aligner's DC of one window; with n ≤ 64 the result is `genasm_dump`'s window 0). Bits 7:1 must be 0 |
+| 3 | `K` | error threshold, 0 to 255 |
+| 4, 5 | `M` | pattern length m, 1 to `PAT_MAX` = 64 |
+| 6, 7 | `N` | text length n, 1 to `TEXT_MAX` = 16384 |
+| 8 … | pattern | ceil(m/4) bytes |
+| … | text | ceil(n/4) bytes |
+
+Bases are packed 4 per byte in sequence order, the first in bits 1:0, then 3:2, 5:4, 7:6, with
+A = 0, C = 1, G = 2, T = 3 (§1 `BASE_W`). The pattern and the text each start on a new byte;
+the unused bits of their last byte are ignored. The pattern comes first so that its bitmasks are
+ready when the text is stored.
+
+The result is the C model's for the same (text, pattern, k): FILTER as `genasm_filter_dump`,
+WINDOW as window 0 of `genasm_dump` (D-012). Only text bases 0 .. m−1+min(k, m−1) can change it,
+so a host may send just those (at most 127) without changing any result.
+
+### 4.3 Result record
+| Byte | Field | Value |
+|---|---|---|
+| 0 | `MAGIC` | `8'h5A` |
+| 1 | `TAG` | the task's `TAG` |
+| 2 | `STATUS` | bits 1:0: 0 `HIT`, 1 `MISS` (no match within k), 2 `REJECT` (§4.4), 3 `LIMIT` (only in builds with `NUM_PE` < 64; cannot occur in the chip). Bits 7:2 are 0 |
+| 3 | `ED` | the edit distance (0 to 64) for `HIT`, `8'hFF` otherwise |
+
+M2 adds records that carry CIGAR characters; it will add a record type in byte 2's free bits.
+
+### 4.4 Errors
+- **Lost framing.** Where a header must start, a byte other than `8'hA5` is dropped and counted in
+  `SYNC_DROPS`; the chip takes the next `8'hA5` as a header. A host that sees `SYNC_DROPS` move
+  should stop, wait for the results of the tasks it has sent, and restart with a reset.
+- **Rejected header.** m = 0, m > 64, n = 0, n > 16384 or a reserved `FLAGS` bit set: the chip
+  reads and drops ceil(m/4) + ceil(n/4) payload bytes, counts the header in `REJECTS` (and
+  `TASKS_IN`) and returns a `REJECT` record with the header's `TAG`, in order. Results therefore
+  stay one per header.
+- Data bytes are not checked: a pattern or text byte is never mistaken for a header, because the
+  lengths say where the next header starts.
+
+### 4.5 Throughput and latency
+- Loading a task takes 8 + ceil(m/4) + ceil(n/4) bytes of the input stream: at 100 MHz, 10 ns per
+  byte. The chip's side takes one base per core cycle.
+- A DC run takes about n + 70 core cycles (`LAST_CYCLES`): about 4 to read the first text word,
+  one per text base, 64 through the array and a few for the result.
+- Two task slots (§8.2): a task loads while the previous one runs, so the chip runs at the rate
+  of the slower of the two. At 1 GHz and 100 MHz the stream is the limit for every task: for
+  m = 64 and n = 100, 490 ns to load and 170 ns to compute.
+- The result record leaves the chip a few stream cycles after the run ends.
 
 ## 5. Golden-model dump format (contract between model and testbenches)
 [dump_format.md](dump_format.md), version 1.0 (Lixuan), frozen 2026-11-28 (task L-2).
@@ -164,7 +276,7 @@ lists behavior of the C model that the paper does not describe and that the RTL 
 |---|---|---|---|
 | `clk_core` | PLL (R=0, F=39, OD=3'b001) or `ref_clk` in bypass | 1 GHz (bypass: 25 MHz) | DC/TB datapath, SRAMs, core regfile |
 | `spi_sclk` | pad | ≤ 25 MHz | SPI shift registers |
-| `clk_stream` (M1) | pad | ~100 MHz | stream FIFOs (write/read side) |
+| `clk_stream` (M1) | pad `stream_clk` | ≤ 100 MHz (SDC 10 ns) | stream side of both stream FIFOs, `so_valid`/`so_data` registers, `rst_stream_n` |
 
 `rtl/top/clk_rst_gen.sv`: the PLL is `u_clk_rst_gen/u_pll`; `CKMUX2D8BWP16P90 u_clk_mux` selects
 the core clock with `S = pll_bypass` (0 = PLL FOUT on I0, 1 = `ref_clk` on I1). The flow must
@@ -178,6 +290,10 @@ The crossings that have a `set_max_delay` in §6.3 also have `set_false_path -ho
 between asynchronous clocks has no meaning, and checking it would make hold fixing insert delay
 cells on the crossings. Any other path between the clocks is still checked for setup and hold.
 Mode `func` (`pc_top_func.sdc`) sets `u_clk_mux/S` to 0, mode `bypass` (`pc_top_bypass.sdc`) to 1.
+M1 (`genasm_top.sdc` and its two mode files) adds `clk_stream` (10 ns, port `stream_clk`) as a
+fourth asynchronous group, the async-FIFO storage reads of §6.3 (`set_max_delay` of one period of
+the reading clock, with the matching `set_false_path -hold`, D-011), and the stream I/O delays of
+§2.2. In bypass mode the core (on `ref_clk`) still meets `clk_stream` only through the FIFOs.
 The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_timing`) so that
 `ref_clk` does not propagate as a clock into the lock synchronizer and the core reset.
 
@@ -193,6 +309,18 @@ The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_ti
 - **Core-only reset** (PLL loses lock while `rst_n` = 1): the core resets its acknowledge toggle
   while the SPI side keeps its request toggle, so the last accepted command may be executed once
   more when the core leaves reset (if the toggle was 1); the protocol is consistent again after it.
+- **Streams (`clk_stream`, M1):** `rst_stream_n` = `reset_sync` (`u_rst_stream_sync` in
+  `genasm_top`) on `clk_stream` of the same request as the core, `rst_n & (pll_lock | pll_bypass)`:
+  asynchronous assert, deassert on the second `clk_stream` edge. Both sides of each async FIFO
+  therefore reset together, as `async_fifo` requires, also in a core-only reset; tasks and
+  results in flight are lost and the host starts again after lock. `stream_clk` must run for
+  `rst_stream_n` to deassert. While it is asserted `si_ready` and `so_valid` are 0. The SPI side
+  keeps its own reset (above). For gate-level simulation the reset expression stays that of
+  `pc_top`, `rst_n & (pll_bypass | (pll_lock & ~pll_pd))`.
+- **DC datapath (M1):** `R`, `oldR`, the bitmasks and the text words have no reset (D-002 allows
+  it): each pass loads the start value with its first token and every later value is computed
+  from loaded ones (§8.1), so nothing is used before it is written, also after a core-only reset.
+  Valid flags and control registers clear asynchronously.
 - **SRAM contents are undefined after any reset** (power-up, `rst_n`, or a core-only reset).
   The SRAM input registers clear asynchronously, so a reset during an access can change `CEB`,
   the address and the data inside the macro's setup/hold window: the access may hit any row, and
@@ -218,7 +346,9 @@ The PLL `.lib` has a zero-delay arc FIN → LD; the SDC cuts it (`set_disable_ti
 | `rst_n` → SPI logic | async → `spi_sclk` | none (asynchronous reset, §6.2) | false path from the port |
 | `spi_cs_n` → SPI bit counters (async clear) | pad → `spi_sclk` | none: protocol timing (§3.0) | input delay on `spi_sclk` (recovery/removal) |
 | `heartbeat`, `pll_lock` pads | `clk_core` / async → pad | none: monitors | false path to the ports |
-| M1 streams (`async_fifo`) | `clk_stream` ↔ `clk_core` | gray pointers through `sync2`; storage read after its pointer is synchronized | the `*_sync_q1` rule; `fifo_mem` → read side `set_max_delay` (M1) |
+| Input stream (`u_stream_rx/u_fifo`, 8 × 8 bits) | `clk_stream` → `clk_core` | `async_fifo`: gray pointers through `sync2` (`u_wptr_sync`, `u_rptr_sync`); an entry is read only after its write pointer is synchronized | the `*_sync_q1` rule; `fifo_mem_reg*` → `clk_core` registers `set_max_delay 1.0 -ignore_clock_latency` and `set_false_path -hold` |
+| Output stream (`u_stream_tx/u_fifo`, 8 × 8 bits) | `clk_core` → `clk_stream` | the same | the `*_sync_q1` rule; `fifo_mem_reg*` → `so_data_q` `set_max_delay 10.0 -ignore_clock_latency` and `set_false_path -hold` |
+| `rst_n`, PLL lock → `rst_stream_n` (M1) | async → `clk_stream` | `reset_sync` (`u_rst_stream_sync`) | false path from the ports; LD arc cut |
 
 Synchronizer first stages are named `*_sync_q1` (`sync2`: `data_sync_q1`, `reset_sync`:
 `rst_sync_q1`). Gate-level simulation must turn timing checks off on those flops (they sample
@@ -303,3 +433,85 @@ on where the reset synchronizer lands). Decision (D-010, accepted 2026-12-10): a
 macros and halos (the placeholder logic alone 5 to 7 %), so no arrangement shows congestion and
 the study does not give the minimum channel width; rerun it on the real netlist before narrowing
 the channels to those of c_ring.
+
+### 7.4 M1 chip (`genasm_top`)
+
+TBD (Haseeb, M1 day 2, D-014): die, core and margins, pad positions for the 31 signal pads of
+§2.2 and their supplies, bumps, PLL and DC-SRAM macro positions, in the form of §7.1.
+
+## 8. GenASM-DC datapath and DC-SRAM (M1; D-012)
+
+```
+ input stream ─► stream_rx ──tokens──► dc_ctrl ──────tokens──────► dc_array (64 × dc_pe) ─┐
+ (async FIFO)    header parse,         loader:  slot s ◄─┐                                 │
+                 base unpack           runner:  slot r ──┼─► dc_sram (8 × TS6)             │
+                                       result ◄──────────┼──────────── res_valid/found/ed ─┘
+ output stream ◄─ stream_tx ◄──────────┘ (4-byte record)
+```
+
+### 8.1 The array (`rtl/dc/dc_pe.sv`, `rtl/dc/dc_array.sv`)
+
+- **Tokens.** A token is one text base i on its way down the array: valid, `first` (i = n−1),
+  `last` (i = 0), the bitmask `PM[text[i]]`, and the task's start mode, `dmax` and m−1. `dc_ctrl`
+  sends the tokens of a task in the order i = n−1 .. 0, at most one per core cycle. Bubbles are
+  allowed; nothing stalls.
+- **Schedule.** PE x computes level d = x for the token in its input and forwards it one cycle
+  later, with its two registers: `r_q` = R[d] of base i and `old_q` = R[d] of base i+1. PE x+1
+  uses them as R[d−1] and oldR[d−1] (dump_format §3.1), its own `r_q` as oldR[d], and level d+1
+  is one cycle behind level d. Every PE input comes from a register of its neighbour.
+- **Start values.** The first token of a pass makes each PE take the start value of its level as
+  oldR (FILTER: all ones << d; WINDOW: all ones), so R, oldR and the bitmasks need no reset (§6.2).
+- **Levels.** `dc_ctrl` sets `dmax` = min(k, m−1). PEs above `dmax` hold their registers, and
+  the bitmask is only forwarded while the next level is computed, which saves power for small k.
+  Each PE decides this for the next two PEs and passes it on as two register bits (`act`,
+  `act1`), so the enable of a PE's 128 R registers, its most heavily loaded net, comes straight
+  from a register.
+- **Level-m rule (D-012).** After any base, R[d] is 0 in bits 0 .. d−1, so R[m] is always 0 at
+  bit m−1. Levels 0 .. min(k, m−1) decide the result: the lowest of them with a 0 at bit m−1 is the
+  edit distance; if none, the answer is m when k ≥ m and no match otherwise. At most 64 levels, so
+  with `NUM_PE` = 64 the array never wraps.
+- **Hit detection.** On the last token, PE x tests level x−1 (the R[x−1] in its input) and a stage
+  after PE 63 tests level 63. `found` and the level travel with the token, so the lowest hit wins,
+  and `res_valid` comes one cycle after the last token leaves PE 63.
+- **Passes.** With `NUM_PE` < 64 the user of `dc_array` sends the text again for levels
+  `NUM_PE` .. 2·`NUM_PE`−1 and so on, feeding back R of the last level and `found` (ports
+  `in_r`, `in_old`, `in_found`, `in_ed`, `in_pass`). `dc_ctrl` uses one pass: in a build with
+  fewer PEs a task that needs more levels gets `LIMIT` (§4.3).
+- **Unit tests.** `g_pe[x].u_pe.r_q` and `.old_q` hold R[d] and oldR[d] of the token in PE x's
+  output registers (`out_valid`); compare them with `dc.hex` by (i, d), never by cycle.
+
+### 8.2 DC-SRAM map (`rtl/dc/dc_sram.sv`, D-001)
+
+8 × `TS6N16ADFPCLLLVTA128X64M4FWSHOD` (1R1W), 1024 words of 64 bits. Word address
+`{bank[2:0], row[6:0]}`.
+
+| Banks | Half | Holds |
+|---|---|---|
+| 0–3 | 0 | the text of task slot 0: word w (0 .. 511) at bank w[8:7], row w[6:0] |
+| 4–7 | 1 | the text of task slot 1, the same way |
+
+- Text word w holds bases 32w .. 32w+31; base 32w+j is in bits 2j+1 : 2j, coded as in §4.2. The
+  unused bases of the last word are left as they were.
+- The **loader** (`dc_ctrl`) writes a word when its 32nd base arrives or the text ends: one write
+  per 32 bases. The **runner** reads words (n−1)/32 down to 0, one ahead of the base it sends. A
+  slot is loaded while the other runs, so a read and a write never meet in one macro.
+- The pattern's four bitmasks (4 × 64 bits per slot) are registers in `dc_ctrl`, not SRAM words:
+  the loader clears bit m−1−j of `PM[pattern[j]]` for every pattern base j.
+- Not in the DC-SRAM: intermediate R (the level-m rule makes it unnecessary); M2's traceback data
+  (TB-SRAMs, D-001).
+- Timing (§7.2, M0 lessons): every macro input comes straight from a register (the bank enables
+  are decoded in front of their registers), every macro's Q is registered with no logic in
+  front, and the bank of the read is selected one cycle later. A read takes 3 core cycles, a
+  write lands at the end of the next cycle.
+- SPI reads of 0x000–0x0FF (§3.2) use the read port while the runner is idle; a tag that goes
+  with each read keeps their data away from `dc_ctrl`.
+
+### 8.3 Interfaces inside `genasm_core`
+
+| From → to | Signals | Rule |
+|---|---|---|
+| `stream_rx` → `dc_ctrl` | `tok_valid`/`tok_ready`, `tok_kind` (`TOK_HDR`, `TOK_PAT`, `TOK_TXT`), `tok_base`, `tok_last`; with `TOK_HDR`: `hdr_tag`, `hdr_mode`, `hdr_k`, `hdr_m`, `hdr_n`, `hdr_bad` | per task: one `TOK_HDR`, then m `TOK_PAT` and n `TOK_TXT` with `tok_last` on the last of each, unless `hdr_bad` (no payload tokens). `dc_ctrl` takes a header only into a free slot |
+| `dc_ctrl` → `dc_array` | `in_valid`, `in_first`, `in_last`, `in_mode`, `in_dmax`, `in_msb` (m−1), `in_pm` | from registers; one task in the array at a time |
+| `dc_array` → `dc_ctrl` | `res_valid`, `res_found`, `res_ed` | one cycle per pass |
+| `dc_ctrl` → `stream_tx` | `res_valid`/`res_ready`, `res_tag`, `res_status`, `res_ed` | one per header, in order |
+| `dc_ctrl` ↔ `dc_sram` | write `we`, `waddr`, `wdata`; read `re`, `raddr` → `rvalid`, `rdata` 3 cycles later | §8.2 |
