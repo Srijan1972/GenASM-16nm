@@ -5,3 +5,9 @@ pc_sram            # all 256 SRAM halves over SPI
 pc_fill_checksum   # fill and checksum against the LFSR model; behavior while busy
 pc_clock           # heartbeat frequency, PLL lock, commands sent before lock
 pc_reset           # short transactions, reset mid-transaction, core-only reset
+
+# M1 filter chip (genasm_top), RTL, through the pads; every test runs in bypass and PLL mode and
+# compares every result with the C model.
+m1_smoke           # registers and a first few FILTER and WINDOW tasks (gates the m1-rtl-v1 tag)
+m1_dc_regress      # random regression, back to back, with and without stalls on both streams
+m1_corners         # the L1-1 corner cases; DC-SRAM readback over SPI
