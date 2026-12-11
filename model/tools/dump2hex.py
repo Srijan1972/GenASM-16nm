@@ -7,6 +7,12 @@ Writes DIR/<case>/*.hex for every dump and DIR/index.txt with one case name per 
 testbench reads the names with $fscanf and the files with $readmemh). The layout of every file
 is defined in docs/spec/dump_format.md, section "Hex files". Dumps must be written with
 --level 3 and with W <= 64 (one word per bitvector), which is what the hardware implements.
+
+With --results-only, dumps of --level 1 or 2 are accepted as well: the same files are written,
+but dc.hex and tb.hex are empty, case.hex says 0 DC records and 0 traceback steps, and a
+window's line in pm.hex is all x if the dump has no PM record. This is for tests that compare
+only results (the chip-level regressions, where a level-3 dump of a 16384-base text would be
+hundreds of megabytes); a multi-word window is accepted too, since no bitvector is written.
 """
 
 import argparse
@@ -41,20 +47,22 @@ def write_lines(path, lines):
             f.write(line + "\n")
 
 
-def convert(case, out_dir):
+def convert(case, out_dir, results_only=False):
     if case.text is None:
         raise DumpError("no TEXT/PATTERN records (dump written with --level 0?)")
     if case.result["status"] not in STATUS_CODE:
         raise DumpError("status %s cannot be converted" % case.result["status"])
     for win in case.windows:
+        if results_only:
+            continue
         if win.words != 1:
             raise DumpError("window %d has %d-word bitvectors; the hex files hold one word" % (win.index, win.words))
         if win.pm is None or len(win.dc) != win.n * (win.k + 1):
             raise DumpError("window %d has no PM/DC records (dump written below --level 3?)" % win.index)
 
     os.makedirs(out_dir, exist_ok=True)
-    n_dc = sum(len(win.dc) for win in case.windows)
-    n_tb = sum(len(win.tb) for win in case.windows)
+    n_dc = 0 if results_only else sum(len(win.dc) for win in case.windows)
+    n_tb = 0 if results_only else sum(len(win.tb) for win in case.windows)
     ok = case.result["status"] == "ok"
 
     # case.hex: 32-bit words, one per line, in this order.
@@ -84,7 +92,12 @@ def convert(case, out_dir):
             (NONE32 if win.text_consumed is None else win.text_consumed, 32),
             (NONE32 if win.pat_consumed is None else win.pat_consumed, 32),
         ], 256))
-        pm_lines.append(words([(win.pm[base], 64) for base in "ACGT"], 256))
+        if results_only and (win.pm is None or win.words != 1):
+            pm_lines.append("x" * 64)
+        else:
+            pm_lines.append(words([(win.pm[base], 64) for base in "ACGT"], 256))
+        if results_only:
+            continue
         for i, d in win.dc_order:
             entry = win.dc[(i, d)]
             dc_lines.append(words([(win.index, 16), (i, 16), (d, 16), (0, 16)]
@@ -107,6 +120,8 @@ def convert(case, out_dir):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True, help="output directory")
+    ap.add_argument("--results-only", action="store_true",
+                    help="accept dumps below --level 3 and write no DC or traceback records")
     ap.add_argument("dumps", nargs="+", help="dump files")
     args = ap.parse_args()
 
@@ -118,7 +133,7 @@ def main():
             case = read_dump(path)
             if case.name in names:
                 raise DumpError("case name '%s' used twice" % case.name)
-            counts = convert(case, os.path.join(args.out, case.name))
+            counts = convert(case, os.path.join(args.out, case.name), args.results_only)
         except (DumpError, OSError) as exc:
             sys.exit("dump2hex.py: %s: %s" % (path, exc))
         names.append(case.name)

@@ -20,6 +20,9 @@ REF_BIN := $(addprefix $(BIN)/ref_,$(REF))
 # Upstream algorithms behind a command line (tools/ref_*.c include the upstream sources).
 CLI_BIN := $(BIN)/ref_cli $(BIN)/ref_filter_cli
 
+# Independent oracle: textbook edit distance, no GenASM code (tools/edit_dp.c).
+ORACLE_BIN := $(BIN)/edit_dp
+
 # The dump tools: every .c file in genasm_dump/ becomes $(BIN)/<name>.
 DUMP_SRC := $(wildcard genasm_dump/*.c)
 DUMP_BIN := $(patsubst genasm_dump/%.c,$(BIN)/%,$(DUMP_SRC))
@@ -30,8 +33,8 @@ PARAMS  := $(INC)/params.h
 
 .PHONY: all test clean FORCE
 
-all: $(REF_BIN) $(CLI_BIN) $(DUMP_BIN)
-	@echo "model: built $(words $(REF_BIN) $(CLI_BIN)) reference and $(words $(DUMP_BIN)) dump binaries in runs/model/bin/"
+all: $(REF_BIN) $(CLI_BIN) $(ORACLE_BIN) $(DUMP_BIN)
+	@echo "model: built $(words $(REF_BIN) $(CLI_BIN)) reference, $(words $(DUMP_BIN)) dump and $(words $(ORACLE_BIN)) oracle binaries in runs/model/bin/"
 
 $(REF_BIN): $(BIN)/ref_%: genasm/%.c | $(BIN)
 	@test -f $< || { echo "model/genasm is empty: run 'git submodule update --init'"; exit 1; }
@@ -42,6 +45,9 @@ $(BIN)/ref_cli: tools/ref_cli.c genasm/genasm_aligner_withDQ.c | $(BIN)
 
 $(BIN)/ref_filter_cli: tools/ref_filter_cli.c genasm/genasm_filter.c | $(BIN)
 	$(CC) $(REF_CFLAGS) -o $@ $< -lm
+
+$(BIN)/edit_dp: tools/edit_dp.c | $(BIN)
+	$(CC) $(CFLAGS) -o $@ $<
 
 $(DUMP_BIN): $(BIN)/%: genasm_dump/%.c genasm_dump/dump_common.h $(PARAMS) | $(BIN)
 	$(CC) $(CFLAGS) -I$(INC) -o $@ $<

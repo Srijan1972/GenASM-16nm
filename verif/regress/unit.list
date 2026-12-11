@@ -6,3 +6,5 @@ sram_wrap_behav    # the same test with +define+GENASM_SRAM_BEHAV
 sync               # sync2, reset_sync, pulse_sync
 async_fifo
 pc0_core           # core-only pipe-cleaner (reset_sync, LFSR, one SRAM); also the gate-level test
+dc_scoreboard      # M1 DC scoreboard against a reference model of the cyclic systolic array (no RTL)
+dc_array           # dc_pe and dc_array (64 PEs, and 8 PEs in passes) against the dumps, by (i, d)
