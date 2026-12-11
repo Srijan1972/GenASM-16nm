@@ -19,13 +19,24 @@ package genasm_pkg;
   localparam int O = 24;         // window overlap
   localparam int K_MAX = 64;     // largest per-window error threshold (C model: min(k, W))
   localparam int BASE_W = 2;     // bits per base
-  localparam int TEXT_MAX = 65535; // longest text region one task accepts (proposed, M1)
-  localparam int PAT_MAX = 65535;  // longest pattern one task accepts (proposed, M1)
+  localparam int TEXT_MAX = 16384; // longest text one M1 task accepts: one DC-SRAM half (D-012, spec 8.2)
+  localparam int PAT_MAX = 64;     // longest pattern one M1 task accepts: one bitvector word (D-012)
 
   // ---------------------------------------------------------------- SRAM macros (D-001)
   localparam int SRAM_ROWS = 128; // TS1N16ADFPCLLLVTA128X64M4SWSHOD / TS6N16ADFPCLLLVTA128X64M4FWSHOD
   localparam int SRAM_AW = 7;     // address bits
   localparam int SRAM_DW = 64;    // data bits
+  localparam int DC_BANKS = 8;    // TS6 macros in the DC-SRAM (spec section 8.2)
+  localparam int DC_AW = 10;      // DC-SRAM word address: bank (3 bits) and row (7 bits)
+
+  // ---------------------------------------------------------------- streams (D-013, spec section 4)
+  localparam int STREAM_W = 8;          // data bits of each stream
+  localparam int STREAM_HDR_BYTES = 8;  // task header
+  localparam int STREAM_RES_BYTES = 4;  // result record
+  localparam int STREAM_IN_MAGIC = 165;  // 8'hA5: first byte of every task header
+  localparam int STREAM_OUT_MAGIC = 90;  // 8'h5A: first byte of every result record
+  localparam int RX_FIFO_DEPTH = 8;     // async FIFO entries, input stream (bytes)
+  localparam int TX_FIFO_DEPTH = 8;     // async FIFO entries, output stream (bytes)
 
   // ---------------------------------------------------------------- SPI message (D-008, spec section 3)
   localparam int SPI_OP_W = 2;
@@ -59,5 +70,26 @@ package genasm_pkg;
     SPI_OP_READ  = 2'b10,
     SPI_OP_WRITE = 2'b11
   } spi_op_t;
+
+  // DC start value (D-012, task header FLAGS bit 0): R[d] before the first text character.
+  //   DC_FILTER: all ones << d, as upstream genasm_filter.c (genasm_filter_dump)
+  //   DC_WINDOW: all ones, as the aligner's DC of one window (genasm_dump, window 0)
+  localparam logic DC_FILTER = 1'b0;
+  localparam logic DC_WINDOW = 1'b1;
+
+  // Kind of a token from stream_rx to dc_ctrl (spec section 4.4).
+  typedef enum logic [1:0] {
+    TOK_HDR = 2'd0,  // task header: the hdr_* fields are valid
+    TOK_PAT = 2'd1,  // one pattern base, first to last
+    TOK_TXT = 2'd2   // one text base, first to last
+  } tok_kind_t;
+
+  // Result status (spec section 4.3, byte 2 of the result record).
+  typedef enum logic [1:0] {
+    RES_HIT    = 2'd0,  // ED is the edit distance
+    RES_MISS   = 2'd1,  // no match within k
+    RES_REJECT = 2'd2,  // header rejected; the task's payload was skipped
+    RES_LIMIT  = 2'd3   // only builds with NUM_PE < PAT_MAX: more levels needed than the array has
+  } res_status_t;
 
 endpackage
