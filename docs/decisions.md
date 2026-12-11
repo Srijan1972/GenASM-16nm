@@ -142,7 +142,7 @@ other clock. That relation does not exist between asynchronous clocks, and hold 
 the crossings with delay cells for nothing. Added by Haseeb during `pc_top` signoff (70f1a64).
 
 ### D-012  M1 DC variant and input limits
-**Status:** proposed 2026-12-10  **Owner:** Srijan
+**Status:** accepted 2026-12-11 (proposed 2026-12-10)  **Owner:** Srijan
 - The M1 chip computes GenASM-DC for one-word patterns: **m ≤ 64** (`PAT_MAX`), **n ≤ 16384**
   (`TEXT_MAX`), any k from 0 to 255. Each task chooses the start value of R in its header
   (spec §4.2, FLAGS bit 0); the two modes differ by one 2:1 multiplexer per PE:
@@ -190,7 +190,7 @@ every R and oldR of 99 dumps (FILTER and WINDOW, m = 1 to 64, k = 0 to 200) with
 32, 16 and 8, and 119 tasks through the pads of `genasm_top` (dev testbenches, not yet L1-x).
 
 ### D-013  M1 chip interface: pads, registers, streams, DC-SRAM map
-**Status:** proposed 2026-12-10  **Owner:** Srijan
+**Status:** accepted 2026-12-11 (proposed 2026-12-10)  **Owner:** Srijan
 - **Pads (spec §2.2):** 31 signal pads: the 10 of M0, a stream clock `stream_clk` for both
   streams (from the host, ≤ 100 MHz), an 8-bit input stream (`si_data[7:0]`, `si_valid`,
   `si_ready`) and an 8-bit output stream (`so_data[7:0]`, `so_valid`, `so_ready`), valid/ready

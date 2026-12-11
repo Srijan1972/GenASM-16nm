@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (proposed); §5 note (Lixuan) and §7.4 (Haseeb, D-014) to come |
+| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note (Lixuan) and §7.4 (Haseeb, D-014) to come |
 | Status | 1.0 frozen; the v1.1 sections are drafts until the `docs: freeze spec v1.1` commit |
 | Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb · §8 Srijan |
 
