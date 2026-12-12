@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (approved by Srijan, M0 task L-2). Changes need a `docs/decisions.md` entry |
+| Version | 1.0, frozen 2026-11-28 (approved by Srijan, M0 task L-2). Changes need a `docs/decisions.md` entry. Added 2026-12-11 without changing any record or hex layout: the results-only note in §5, the D-012 note in §6 item 2, and §6 item 9 |
 | Owner | Lixuan |
 | Written by | `genasm_dump`, `genasm_filter_dump` (`model/genasm_dump/`, built by `make model`) |
 | Read by | `model/tools/genasm_dumpfile.py` (reference parser), `check_dump.py`, `dump2hex.py`, the testbenches |
@@ -220,6 +220,12 @@ are listed most-significant first. Only level-3 dumps with one-word bitvectors (
 | `tb.hex` | TB steps | 96 | `w`[16], `step`[16], `patternI`[16], `textI`[16], `curError`[16], 0[12], `op`[4] |
 | `result.txt` | 1 | – | the `RESULT` fields as text, for people |
 
+**Results-only vectors.** `dump2hex.py --results-only` also accepts dumps written with
+`--level 1` or `2`. It writes the same files with the same layout, but `dc.hex` and `tb.hex` are
+empty, `case.hex` says 0 DC records and 0 traceback steps, and a window's line in `pm.hex` is
+all `x` if the dump has no `PM` record. The chip-level tests use them: they compare results
+only, and a level-3 dump of a 16384-base text would be hundreds of megabytes.
+
 ## 6. What the model does that the paper doesn't say
 
 Found while instrumenting the C code. Each one changes what the RTL has to do, so they are
@@ -235,6 +241,9 @@ listed here for the spec freeze (E-3).
    ones and works on windows of W. **Open question for M1 (Srijan):** which one is the filter
    chip, the first window of the aligner's DC, or `genasm_filter.c` limited to m ≤ 64? Both
    dump tools exist; the testbench needs to know which to compare with.
+   **Decided (D-012, 2026-12-11):** both, chosen per task. A FILTER task is compared with
+   `genasm_filter_dump` (m ≤ 64, n ≤ 16384), a WINDOW task with window 0 of `genasm_dump`
+   (n and m ≤ 64). The two differ in their results only in the case of item 9.
 3. **Upstream overflows its output buffers.** The CIGAR and MD strings are `char[m+k]`; a string
    of m+k characters or more overflows them, which is common for patterns under about 20 bases
    (the paper's own Figure 3 input does it: `1M1D3M` is 6 characters, m+k is 5). The dump tool
@@ -256,3 +265,25 @@ listed here for the spec freeze (E-3).
 8. **Windowing is a heuristic.** Each window commits to `W − O` characters before the next one
    is computed, so `ed` is not always the optimal edit distance. Comparisons with Edlib need a
    tolerance; comparisons with these dumps do not.
+9. **The aligner's DC cannot end an alignment after the text has ended.** The filter starts
+   `R[d]` at `all ones << d`: before any text character is read, up to d pattern characters
+   are already accounted for as errors, so the last characters of the pattern may lie beyond
+   the last text character at one error each. The aligner starts `R[d]` at all ones, which
+   has no such state: every pattern character must be placed at or before the last text
+   character. When the text of a window ends before the pattern does, the aligner's DC
+   (`genasm_dump`, and a WINDOW task of the M1 chip) therefore reports a **larger** edit
+   distance than the filter, or no match where the filter finds one. It never reports a
+   smaller one. Examples (`model/tools/gen_m1_corners.py`): `ends_cut3`, a 40-base pattern
+   against the first 37 bases of its own text, is 3 for the filter and 4 for the aligner;
+   `ends_cut10` is 10 and 11; `n1` (text `A`, pattern `ACGT`) is 3 and 4.
+   The filter's result is the true edit distance of the pattern against the best prefix of
+   the text: it equals a dynamic-programming oracle (`model/tools/edit_dp.c`) on every pair
+   tried, 11,200 random ones and the 48 corner cases. The aligner's window 0 equals the oracle
+   whenever the text is long enough to cover the pattern (4,582 of 4,582 random pairs); with
+   texts that end at the pattern's own end it was larger on 2 of 2,375 random pairs and on 3
+   of the 38 corner cases (`model/tests/suite_40_oracle.sh`, `suite_50_m1.sh`). In the full
+   aligner this only concerns the last window of a text, and a caller normally passes more
+   text than the pattern needs. The chip reproduces both tools bit for bit (D-012), so this is
+   a property of the algorithm's two start values, not a difference between model and RTL;
+   Edlib-style comparisons of WINDOW results need this tolerance, comparisons with the dumps
+   do not.
