@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note (Lixuan) and §7.4 (Haseeb, D-014) to come |
+| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note written by Lixuan (2026-12-11); §7.4 (Haseeb, D-014) to come |
 | Status | 1.0 frozen; the v1.1 sections are drafts until the `docs: freeze spec v1.1` commit |
 | Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb · §8 Srijan |
 
@@ -266,8 +266,28 @@ M2 adds records that carry CIGAR characters; it will add a record type in byte 2
 It defines the text records (per window, text iteration i and error level d: R[d], oldR[d] and
 the M/S/D/I bitvectors; the hit; every traceback step ⟨patternI, textI, curError, op⟩; the
 CIGAR and result), the `$readmemh` files the testbenches load, and the file naming. Its §6
-lists behavior of the C model that the paper does not describe and that the RTL must match;
-§6.2 is an open question for M1 (Srijan, M1 day 2).
+lists behavior of the C model that the paper does not describe and that the RTL must match.
+
+**Which tool is the reference in M1 (D-012).** The mode in a task's header (§4.2) selects it:
+
+| Task mode | Reference | Compared | Limits of the comparison |
+|---|---|---|---|
+| FILTER | `genasm_filter_dump` | `RESULT`: `status=ok ed=<d>` is `HIT` with ED = d, `status=no_alignment` is `MISS` | m ≤ 64; n ≤ 16384; any k (the filter does not cap it) |
+| WINDOW | `genasm_dump`, window 0 only | `HIT 0 ed=<d>` or `MISS 0` | n and m ≤ 64, so that window 0 holds the whole text and pattern. The model goes on to further windows after its traceback; the M1 chip does not |
+
+- Bitvector level (`verif/unit/dc_array`): R and oldR of every PE against the `DC` records of
+  window 0, by (i, d). The chip computes levels 0 .. min(k, m−1) only (the level-m rule, §8.1);
+  the dump has 0 .. k (filter) or 0 .. min(k, 64) (aligner), and the records above the chip's
+  last level are not compared. The scoreboard is `verif/common/genasm_dc_sb_pkg.sv`.
+- Result level (every chip test, `verif/unit/dc_ctrl`): the result record against the table
+  above, from results-only vectors (dump_format §5). When no level up to min(k, m−1) hits and
+  k ≥ m, the chip answers `HIT` with ED = m, which is also what both tools report.
+- The two modes give different results only when the text ends before the pattern does
+  (dump_format §6 item 9): WINDOW then reports more errors than FILTER, or no match. FILTER is
+  the true edit distance against the best prefix of the text (checked against the
+  dynamic-programming oracle `model/tools/edit_dp.c` in `make model-test`).
+- Vectors are never committed or shared: each test's `prep.sh` builds the model and writes
+  them in its run directory, from fixed seeds (D-009).
 
 ## 6. Clocks, resets and CDC
 
