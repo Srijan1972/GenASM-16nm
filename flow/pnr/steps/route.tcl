@@ -19,5 +19,17 @@ proc pnr_step_route {} {
 
     opt_design -post_route -setup -hold
 
+    set short {}
+    foreach view [lindex [gf_views pnr] 1] {
+        lassign [gf_wns hold $view] slack why
+        if {$slack ne "NA" && ($slack < 0.0 || [string index [string trim $slack] 0] eq "-")} {
+            lappend short "$view $slack"
+        }
+    }
+    if {[llength $short]} {
+        gf_note route_hold_pass2 "hold still negative after the first post-route optimization ([join $short {, }]): running opt_design -post_route -hold once more"
+        opt_design -post_route -hold
+    }
+
     pnr_time post_route reports/route
 }

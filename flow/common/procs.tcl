@@ -268,8 +268,16 @@ proc gf_views {which} {
                 }
             }
         }
+        power {
+            foreach {view corner rc temp kind} $::CFG(corners) {
+                if {$kind eq "typ"} {
+                    lappend setup [lindex $::CFG(modes) 0]_$view
+                    lappend hold  [lindex $::CFG(modes) 0]_$view
+                }
+            }
+        }
         default {
-            gf_die "gf_views: unknown view set '$which' (pnr|sta|all)"
+            gf_die "gf_views: unknown view set '$which' (pnr|sta|power|all)"
         }
     }
     return [list $setup $hold]

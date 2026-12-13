@@ -111,6 +111,7 @@ set TECH(io_corner_cell)  PCORNER
 set TECH(io_signal_cell)  PDCDG
 set TECH(io_core_cell)    PVDD1CDGM
 set TECH(io_post_cell)    PVDD2CDGM
+set TECH(io_post_net)     VDDPST
 set TECH(io_filler_cells) {PFILLER10080 PFILLER01008 PFILLER00048 PFILLER00001}
 set TECH(io_ring_cells)   {PDCDG_* PVDD1CDGM_* PVDD2CDGM_* PCORNER PFILLER* PRCUT_*}
 set TECH(io_side) {
@@ -123,7 +124,8 @@ set TECH(io_corner_orient) {bl r0 br my tr r180 tl mx}
 set TECH(io_grid)          {0.09 0.576}
 set TECH(fill_seam_cells)  {*Cell3WiIMP}
 set TECH(fill_seam_gap)    0.672
-set TECH(fill_seam_reach)  0.672
+set TECH(fill_seam_reach)  0.48
+set TECH(fill_seam_step)   0.48
 set TECH(io_corner_filler)        PFILLER10080
 set TECH(io_corner_filler_width)  10.08
 set TECH(io_corner_filler_orient) {bl mx90 br r90 tr my90 tl r270}
@@ -136,6 +138,7 @@ set TECH(ap_layer)        AP
 set TECH(ap_below_layer)  M11
 set TECH(ap_route_width)  10
 set TECH(ap_route_style)  45DegreeRoute
+set TECH(ap_check_space)  2.0
 set TECH(ap_pg_half)      {106.0 52.0}
 set TECH(ap_pg_stripes) {
     h 24 -13
@@ -163,3 +166,7 @@ set TECH(pll_pg_bumps) {
     VSS  {116.3 134.684}
     VSS  {116.3 348.684}
 }
+
+set TECH(power_input_activity)      0.2
+set TECH(power_sequential_activity) 0.2
+set TECH(power_cpus)                8

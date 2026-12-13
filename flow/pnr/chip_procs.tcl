@@ -15,13 +15,42 @@ proc chip_core_nets {} {
     return $::CFG(core_pg_nets)
 }
 
+proc chip_plain {name} {
+    return [string map {\\ ""} [lindex $name 0]]
+}
+
+proc chip_net {name} {
+    set obj {}
+    catch {set obj [get_db nets $name]}
+    if {[llength $obj] == 1} {
+        return $obj
+    }
+    set obj {}
+    catch {set obj [get_db nets [string map {[ \\[ ] \\]} $name]]}
+    if {[llength $obj] == 1} {
+        return $obj
+    }
+    foreach port [get_db ports] {
+        if {[chip_plain [get_db $port .name]] eq $name} {
+            set obj {}
+            catch {set obj [get_db $port .net]}
+            if {[llength $obj] == 1} {
+                return $obj
+            }
+        }
+    }
+    return {}
+}
+
 proc chip_port_pad {port} {
     global TECH
     set hits {}
     foreach inst [get_db insts -if ".base_cell.name == $TECH(io_signal_cell)_*"] {
-        set nets [get_db [get_db $inst .pins -if {.base_name == PAD}] .net.name]
-        if {[lsearch -exact $nets $port] >= 0} {
-            lappend hits $inst
+        foreach net [get_db [get_db $inst .pins -if {.base_name == PAD}] .net.name] {
+            if {[chip_plain [list $net]] eq $port} {
+                lappend hits $inst
+                break
+            }
         }
     }
     if {[llength $hits] != 1} {
@@ -76,7 +105,11 @@ proc chip_io {} {
                 set inst [chip_port_pad $name]
                 set cell [get_db $inst .base_cell.name]
                 if {$cell ne "$TECH(io_signal_cell)$suffix"} {
-                    gf_die "the pad of port $name is a $cell, but the $side side takes $TECH(io_signal_cell)$suffix: move it in CFG(io_pads) or change H_[string toupper $name] in the RTL"
+                    set param H_[string toupper $name]
+                    if {[regexp {^(.+)\[(\d+)\]$} $name -> base bit]} {
+                        set param "bit $bit of H_[string toupper $base]"
+                    }
+                    gf_die "the pad of port $name is a $cell, but the $side side takes $TECH(io_signal_cell)$suffix: move it in CFG(io_pads) or change $param in the RTL"
                 }
                 set iname [get_db $inst .name]
                 set orient $o_sig
@@ -227,7 +260,10 @@ proc chip_bumps {} {
 proc chip_ap_wires {net} {
     global TECH
     set n 0
-    set obj [get_db nets $net]
+    set obj [chip_net $net]
+    if {[llength $obj] != 1} {
+        gf_die "net $net (CFG(bumps)) was not found in the design, by its name or through its port"
+    }
     foreach attr {.special_wires .wires} {
         catch {
             foreach w [get_db $obj $attr] {
@@ -252,7 +288,11 @@ proc chip_ap_report {file} {
         lassign $b name x y role net
         if {$net eq "-" || [info exists seen($net)]} continue
         set seen($net) 1
-        set obj [get_db nets $net]
+        set obj [chip_net $net]
+        if {[llength $obj] != 1} {
+            puts $fh "net $net not found"
+            continue
+        }
         foreach attr {.special_wires .wires} {
             catch {
                 foreach w [get_db $obj $attr] {
@@ -298,13 +338,14 @@ proc chip_ap_signal {} {
 
 proc chip_port_nets {} {
     set n 0
-    foreach port [get_db ports .name] {
-        set net [get_db nets $port]
+    foreach name [get_db ports .name] {
+        set port [chip_plain [list $name]]
+        set net [chip_net $port]
         if {[llength $net] != 1} {
             gf_die "port $port has no net of the same name"
         }
-        gf_try [list set_db $net .skip_routing true] [list eval_legacy "setAttribute -skip_routing true -net $port"]
-        gf_try [list set_db $net .dont_touch true] [list eval_legacy "set_dont_touch \[get_nets $port\]"]
+        gf_try [list set_db $net .skip_routing true] [list eval_legacy "setAttribute -skip_routing true -net {$port}"]
+        gf_try [list set_db $net .dont_touch true] [list eval_legacy "set_dont_touch \[get_nets {$port}\]"]
         incr n
     }
     gf_note port_nets "$n pad nets set to dont_touch and skip_routing"
