@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note written by Lixuan (2026-12-11); §7.4 (Haseeb, D-014) to come |
+| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note written by Lixuan (2026-12-11); §7.4 written from Haseeb's design entry (2026-12-13), to be accepted with D-014 |
 | Status | 1.0 frozen; the v1.1 sections are drafts until the `docs: freeze spec v1.1` commit |
 | Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb · §8 Srijan |
 
@@ -68,7 +68,7 @@ TSMC's `N16_ADFP.v`; Genus reports these nets as having multiple drivers, which 
 
 31 signal pads: the 10 of M0 (§2.1, unchanged) and 21 for the streams.
 
-| Pad signal | Dir | Proposed side | Notes |
+| Pad signal | Dir | Side | Notes |
 |---|---|---|---|
 | `ref_clk`, `rst_n`, `pll_bypass`, `pll_pd` | in | left | as §2.1 |
 | `pll_lock`, `heartbeat` | out | left | as §2.1 |
@@ -79,12 +79,13 @@ TSMC's `N16_ADFP.v`; Genus reports these nets as having multiple drivers, which 
 | `si_ready` | out | bottom | input stream: 1 = the chip takes the byte at the next rising `stream_clk` edge if `si_valid` = 1 |
 | `so_data[7:0]`, `so_valid` | out | top | output stream: result bytes (§4.3) |
 | `so_ready` | in | top | output stream: 1 = the host takes the byte |
-| supplies | power | | as §2.1; the count of `PVDD1CDGM`/`PVDD2CDGM` pairs for 31 signal pads is Haseeb's (D-014) |
+| supplies | power | left, right, top | 2 × `PVDD1CDGM_H` (core supply, left and right) and 3 × `PVDD2CDGM` (I/O supply `VDDPST`: `_H` left and right, `_V` top). PLL `AVDD`/`DVDD` come through bumps as in §2.1; bump counts in §7.4 |
 
-All pads are `PDCDG_H`/`PDCDG_V` with the §2.1 tie-offs. The sides are a proposal: clock, reset
-and PLL next to the PLL (left column of D-010), SPI on the right, the input stream on the bottom
-and the output stream on the top. `genasm_top.sv` has one `H_<SIGNAL>` bit per pad (`H_SI_DATA`
-and `H_SO_DATA` are 8-bit vectors), and Haseeb's floorplan (§7.4, D-014) decides.
+All signal pads are `PDCDG_H`/`PDCDG_V` with the §2.1 tie-offs. The sides are those of D-013,
+which Haseeb's pad ring kept (c12dedd, §7.4): clock, reset and PLL next to the PLL, SPI on the
+right, the input stream on the bottom and the output stream on the top, so 10 pads are `_H` and 21
+`_V`. `genasm_top.sv` has one `H_<SIGNAL>` bit per pad (`H_SI_DATA` and `H_SO_DATA` are 8-bit
+vectors); the preflight checks each bit against the pad's side in `CFG(io_pads)`.
 
 **Stream timing at the pins.** Both streams are synchronous to `stream_clk`: a byte moves at a
 rising edge at which `valid` and `ready` are both 1. The host drives `si_data`, `si_valid` and
@@ -406,6 +407,10 @@ and `flow/common/tech.tcl` (`TECH(...)`), or derived from them and the macro LEF
   right edge (M1 to M3), with its supply pins on M4. A macro therefore needs logic on its pin side
   only: two macros face each other across one shared pin channel (R0 on the left, MY on the
   right), and their other sides may sit back to back.
+- The `VDD` pins of both SRAMs are a strip about 5 µm wide along the pin edge, on M4 (`VSS` runs
+  over the whole width). They are connected only where an M9 `VDD` stripe crosses that strip, and
+  the stripes are 14.4 µm apart, 9.6 µm in from the left core edge (§7.1). So the x position of a
+  macro has to follow the stripes. The preflight does not check this.
 - New pads follow §2.1: `_H` on the left and right sides, `_V` on the bottom and top.
 - The fill stage moves the first row of FEOL fill beside each pad-ring corner
   (`flow/pv/drv_fill_seam.tcl`). For a new die size, check that `make drc` is still clean at the
@@ -432,8 +437,9 @@ serpentine; a_ring and c_ring number them around a closed loop, so that the link
 back to PE 0 of the cyclic array is also between neighbours. The macros alone are 0.887 mm² (TB
 0.711, PLL 0.130, DC 0.047; the DC macro is 28.387 × 204.960 µm with all 221 signal pins on its
 right edge, like the TB macro). If the M0 pad-ring margins (§7.1) are kept, the dies are about
-1.71 × 1.67 (a), 1.63 × 1.74 (b) and 1.64 × 1.60 mm (c), all under the Lab's 1.9 × 1.9 mm; the
-M1 pad and bump count (§2.2: TBD, Srijan, M1 day 2) may change the margins.
+1.71 × 1.67 (a), 1.63 × 1.74 (b) and 1.64 × 1.60 mm (c), all under the Lab's 1.9 × 1.9 mm. M1's
+31 signal pads (§2.2) did keep these margins (§7.4). On the chip the PLL is 45.18 µm from the core
+edge and not 10.08 as here, so every arrangement with the PLL on the left needs 35.10 µm more.
 
 Result (2026-12-07, Innovus 25.1, placement and early global route, no optimization, no power
 grid; 31,554 µm² of logic; reports and pictures in `results/m0/floorplan_study/`):
@@ -452,12 +458,25 @@ on where the reset synchronizer lands). Decision (D-010, accepted 2026-12-10): a
 1305.45 × 1274.112 µm. Logic, boundary cells and taps together fill 11 to 14 % of the area outside
 macros and halos (the placeholder logic alone 5 to 7 %), so no arrangement shows congestion and
 the study does not give the minimum channel width; rerun it on the real netlist before narrowing
-the channels to those of c_ring.
+the channels to those of c_ring. The study had no power grid, and the macro positions above ignore
+the M9 rule of §7.2. Neither a_ring nor c_ring can be used in M2 as generated: D-014.
 
 ### 7.4 M1 chip (`genasm_top`)
 
-TBD (Haseeb, M1 day 2, D-014): die, core and margins, pad positions for the 31 signal pads of
-§2.2 and their supplies, bumps, PLL and DC-SRAM macro positions, in the form of §7.1.
+Design entry `m1/genasm_top` (c12dedd). D-014 (proposed) has the reasons and what they mean
+for the M2 floorplan of D-010.
+
+| Item | Value | Notes |
+|---|---|---|
+| Die | 1685.52 × 1684.224 µm (2.839 mm²) | TSMC Lab die less one bump pitch, on the site and row grid: `pc_top`'s die plus three bump pitches |
+| Core | 1285.92 × 1287.936 µm (1.656 mm²), the margins of §7.1 | 2236 rows; the lowest row is R0, `-flip s` |
+| Signal pads | left, bottom to top: `pll_pd`, `pll_bypass`, `ref_clk`, `rst_n`, `pll_lock`, `heartbeat`; right: `spi_miso`, `spi_mosi`, `spi_cs_n`, `spi_sclk`; bottom, left to right: `si_valid`, `si_data[0:3]`, `stream_clk`, `si_data[4:7]`, `si_ready`; top: `so_ready`, `so_valid`, `so_data[0:7]` | 10 `PDCDG_H` and 21 `PDCDG_V`; positions in `CFG(io_pads)`, each pad centred on its bump |
+| Supply pads | `PVDD1CDGM_H` left and right; `PVDD2CDGM_H` left and right, `PVDD2CDGM_V` top | corners `PCORNER` × 4, `PFILLER*` between the pads |
+| Bumps | two 7 × 7 arrays of `PAD80APB_LF_BU` on a 214 µm pitch, centres from (147.28, 146.476) and (254.28, 253.476): 98 | 39 routed to pads on AP (31 signals, 2 `VDD`, 3 `VSS`, 3 `VDDPST`); 55 tied down through AP stripes: 27 `VDD` and 26 `VSS` to the core mesh, `AVDD` and `DVDD` to the PLL supply islands; 4 unassigned; `CFG(bump_assign)` |
+| PLL `u_clk_rst_gen/u_pll` | (244.98, 225.792), R180, keep-out 10.08 × 10.368 µm | the position, keep-out and supply islands of §7.1 |
+| DC-SRAM `u_genasm_core/u_dc_sram/u_bank<b>/u_mem` | above the PLL, banks 0–3 at y = 605.952 and banks 4–7 at y = 825.408; x = 241.47 (R0), 293.4 (MY), 342.27 (R0), 394.2 (MY) in both rows; halo 2.0 µm | pairs face each other across a 23.54 µm pin channel (19.98 after the halos); 14.5 µm between the two rows. The x positions put an M9 `VDD` stripe across the `VDD` pins of every macro (§7.2). Signal nets are kept off M4 over the macros (`CFG(macro_route_block)`): their supply pins are on M4 |
+| Power grid | as §7.1: M1 rails, M9, M10, M11 and AP stripes; four AP straps (`CFG(ap_ties)`) join two of the pad ring's `VDD` and two of its `VSS` bumps to the core mesh | M10/M11 phase is fixed to the PLL |
+| Logic | no regions or fences: Innovus places the 64 PEs to the right of the DC-SRAM, the chain folded once, in about 330 × 140 µm | the PEs are not in the tiles of D-010 |
 
 ## 8. GenASM-DC datapath and DC-SRAM (M1; D-012)
 

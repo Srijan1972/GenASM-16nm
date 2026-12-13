@@ -14,7 +14,8 @@ SUITE       ?= unit
 WAVES       ?= 0
 
 # DESIGN picks a top within a milestone (empty = the milestone's default in
-# flow/common/design_config.tcl). M0 uses DESIGN=pc0_core (core only) and DESIGN=pc_top (chip).
+# flow/common/design_config.tcl). M0: DESIGN=pc0_core (core only), pc_top (chip), fp_study_top.
+# M1: MS=m1 DESIGN=genasm_top.
 export GENASM_ROOT := $(ROOT)
 export MS DESIGN THREADS TEST SUITE WAVES
 
@@ -25,10 +26,10 @@ SIGNOFF_STAGES := syn pnr lec rc sta fill drc lvs
         fpstudy signoff results clean-runs
 
 help:
-	@echo "GenASM-N16 make targets (MS=$(MS) DESIGN=$(DESIGN); override e.g. MS=m0 DESIGN=pc_top)"
+	@echo "GenASM-N16 make targets (MS=$(MS) DESIGN=$(DESIGN); for the M1 chip: MS=m1 DESIGN=genasm_top)"
 	@echo ""
 	@echo "  check-env            verify tools, licenses, submodule, PDK paths     (run first)"
-	@echo "  model                build the GenASM C reference (+ dump tool once it exists)"
+	@echo "  model                build the GenASM C reference, the dump tools and the oracle"
 	@echo "  model-test           run model self-checks (model/tests)"
 	@echo "  sim TEST=<name>      one RTL test in Xcelium (WAVES=1 for waveforms)"
 	@echo "  regress SUITE=unit   run a regression list (unit | chip | gls)"
@@ -41,7 +42,7 @@ help:
 	@echo "  results              collect reports into results/$(MS)/"
 	@echo "  clean-runs           delete runs/$(MS)/"
 	@echo ""
-	@echo "M0 task list and owners: docs/milestones/M0.md"
+	@echo "Task lists and owners: docs/milestones/ (M1.md is the current milestone)"
 
 check-env:
 	@bash $(ROOT)/env/check_env.sh
