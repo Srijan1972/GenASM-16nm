@@ -92,8 +92,10 @@ on the server and its md5 are recorded in `results/<ms>/`.
   columns that face each other in pairs across a 19.98 µm pin channel and sit back to back
   otherwise; macro rows are 14.4 µm apart. The PLL and the DC macros are in a column on the left.
 - Core 1305.45 × 1274.112 µm (1.663 mm²). With the M0 pad-ring margins the die is about
-  1.71 × 1.67 mm. The die size is fixed when the M1 pad and bump count is (spec §2.2: TBD,
-  Srijan, M1 day 2).
+  1.71 × 1.67 mm. The die size was left to the M1 pad and bump count, which is now known: D-014
+  fixes M1's die at 1685.52 × 1684.224 µm. **This arrangement does not fit in that die as
+  generated**, and the study did not check the supply of the macros. What M2 does about both is
+  open: D-014, "Consequence for M2".
 - RTL: PE i sits in tile i, so the PE order around the array is the loop order. The macro
   placement rules of spec §7.2 apply to M1 and M2.
 - The spine arrangement (b) and the serpentine tile order (a, c) are rejected. The same grid with
@@ -218,3 +220,49 @@ every R and oldR of 99 dumps (FILTER and WINDOW, m = 1 to 64, k = 0 to 200) with
   the PLL loses lock; the gate-level reset expression stays that of `pc_top`.
 **Why:** the plan's pad budget (§7.3) and the facts of D-012. Every field has a check in the
 host's path (MAGIC, TAG, reject record), so a host error costs one task, not the stream.
+
+### D-014  M1 floorplan
+**Status:** proposed 2026-12-13  **Owner:** Haseeb (H1-1). Written by Srijan from the design entry
+Haseeb merged (c12dedd, PR #26) and Haseeb's notes on it; to be accepted at the next sync.
+- **The pad ring sets the die, not the logic.** Each of the 31 signal pads needs a bump of its own
+  near the edge, which takes two 7 × 7 bump arrays on the Lab lattice (98 bumps). The die is
+  1685.52 × 1684.224 µm (the Lab die less one bump pitch), the core 1285.92 × 1287.936 µm with M0's
+  pad-ring margins.
+- So neither option of M1.md H1-1 applies as written: the die is not the a_ring core of D-010 plus
+  margins (a), and it is not a small M1 die either (b). It is already the size M2 needs, but the
+  arrangement of D-010 does not fit in it as generated (below).
+- The pad ring keeps the sides of D-013: clock, reset and PLL left, SPI right, input stream bottom,
+  output stream top, with 2 `PVDD1CDGM` and 3 `PVDD2CDGM`.
+- The PLL stays where `pc_top` has it, 45.18 µm from the left core edge; the 8 DC-SRAM macros stand
+  above it in two rows of four that face each other in pairs, at x positions where a `VDD` stripe on
+  M9 crosses the `VDD` pins of each (spec §7.2). No slots are kept for the TB macros, and the PE
+  logic is not held in the tiles of D-010.
+- Signal nets are kept off M4 over the TS6 macros, whose supply pins are on M4.
+- Values: spec §7.4 and `flow/common/design_config.tcl` (`m1/genasm_top`).
+
+**Consequence for M2, to decide before its floorplan.** Two things the study of D-010 left out:
+1. *Width.* The study has the PLL 10.08 µm from the core edge, the chip has it at 45.18. With the
+   PLL there, a_ring needs 1340.55 µm of core width, 54.63 more than this core; c_ring needs
+   1280.07, which leaves 5.85 spare. Both fit in height.
+2. *Supply of the SRAMs.* An SRAM's `VDD` pins are a strip about 5 µm wide along its pin edge, and
+   only an M9 `VDD` stripe across that strip connects them. The stripes are 14.4 µm apart. As
+   generated, stripes cross at most 10 of the 24 TB macro columns in a_ring and 9 in c_ring,
+   wherever the stripes start. Moving the columns instead costs more width than there is: two
+   macros that face each other across a 14.94 µm channel can never both be crossed (the channel has
+   to be 18.72 µm or more, or 13.59 or less), and the narrowest array with channels of at least
+   14.94 µm is 1020.78 µm wide; this core has room for 850.59.
+
+So c_ring fits this die only if the M9 stripes follow the macros. The options:
+
+| Option | Fits | Cost |
+|---|---|---|
+| (i) c_ring, with the M9 `VDD` stripes over the macro columns placed to match them | yes, 5.85 µm spare | stripes no longer on one pitch there; needs `make fpstudy` on the real netlist first, as D-010 asks, because the channels are narrower |
+| (ii) die one bump pitch (214 µm) wider, the Lab die's width | yes, also with the M9 grid as it is: the 1020.78 µm array, its columns moved to the stripes, leaves about 44 µm | 0.36 mm² of die; the right-hand pads and bumps move |
+| (iii) c_ring with the M9 grid as it is | no, 170 µm short | – |
+
+**Why:** the pads fix the size, so a smaller M1 die was not available, and keeping `pc_top`'s
+margins, bump lattice, PLL position and supply islands meant that nothing proven in M0 had to be
+redone. Cells and macros fill 12 % of the core (Innovus, post-route, without fillers). The flow
+closes on it (M1.md section 1). The widths come from the arrangements in `CFG(fp_study_arrs)`; the
+stripe counts from the macro LEF and the M9 row of `TECH(chip_pg_mesh_low)`, checked against the
+stripes in the routed `genasm_top` (2026-12-13).
