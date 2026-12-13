@@ -60,6 +60,7 @@ RUNSET
         export PV_SEAM_CELLS="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_cells)"
         export PV_SEAM_GAP="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_gap)"
         export PV_SEAM_REACH="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_reach)"
+        export PV_SEAM_STEP="$(tclsh "$PV_DIR/pv.tcl" tech fill_seam_step)"
         pv_drv "$PV_DIR/drv_fill_seam.tcl" "$WORK/logs/fill_seam.log"
         [ -s "$PV_OUT" ] || pv_die "calibredrv did not write ${PV_OUT#"$GENASM_ROOT"/}"
         cp -f "$dummy" "$WORK/work/$kind/before_seam.oas.gz"

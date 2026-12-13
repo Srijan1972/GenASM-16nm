@@ -62,7 +62,13 @@ proc seam_find {d seam} {
         return {}
     }
     lassign $best j g
-    if {$g <= $::GAP || $g > $::GAP + $::REACH} {
+    if {$g <= $::GAP} {
+        return {}
+    }
+    if {$g > $::GAP + $::REACH} {
+        if {$g <= $::GAP + 4 * $::STEP} {
+            set ::LEFT($sname) $g
+        }
         return {}
     }
     set lo [lindex $cols 0]
@@ -70,7 +76,12 @@ proc seam_find {d seam} {
     if {[llength $cols] != $hi - $lo + 1} {
         return {}
     }
-    return [list $lo $hi $j [expr {$g - $::GAP}]]
+    set move [expr {(($g - $::GAP) / $::STEP) * $::STEP}]
+    if {$move <= 0} {
+        set ::LEFT($sname) $g
+        return {}
+    }
+    return [list $lo $hi $j $move]
 }
 
 proc seam_piece {d i0 n j0 m shift} {
@@ -139,6 +150,7 @@ if {[catch {
         set D [expr {round($::env(PV_SEAM_DEPTH) * $DBU)}]
         set GAP [expr {round($::env(PV_SEAM_GAP) * $DBU)}]
         set REACH [expr {round($::env(PV_SEAM_REACH) * $DBU)}]
+        set STEP [expr {round($::env(PV_SEAM_STEP) * $DBU)}]
         set ODD 0
         set seams [list \
             [list bottom_left  0 $D $C 1] \
@@ -202,6 +214,9 @@ if {[catch {
                 puts "PV_INFO: $sname corner: moved $MOVED($sname) fill cells by [join $BY($sname) {, }] um toward the corner"
             } else {
                 puts "PV_INFO: $sname corner: fill already within reach, nothing moved"
+            }
+            if {[info exists LEFT($sname)]} {
+                puts "PV_INFO: $sname corner: a fill row [seam_um $LEFT($sname)] um from the corner was left where the fill deck put it (only rows [seam_um [expr {$GAP + $STEP}]] um away are moved, by [seam_um $STEP] um)"
             }
         }
         if {$ODD > 0} {

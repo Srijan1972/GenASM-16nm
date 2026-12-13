@@ -137,6 +137,34 @@ proc lef_parse {file} {
     close $fh
 }
 
+proc pf_const {radix digits} {
+    set digits [string tolower [string map {_ ""} $digits]]
+    switch -- [string tolower $radix] {
+        b {
+            set n 0
+            foreach c [split $digits ""] {
+                set n [expr {$n * 2 + ($c eq "1")}]
+            }
+            return $n
+        }
+        h { scan $digits %x n; return $n }
+        o { scan $digits %o n; return $n }
+        default { scan $digits %d n; return $n }
+    }
+}
+
+proc pf_gap {a b} {
+    lassign $a ax1 ay1 ax2 ay2
+    lassign $b bx1 by1 bx2 by2
+    set dx [expr {max($bx1 - $ax2, $ax1 - $bx2, 0.0)}]
+    set dy [expr {max($by1 - $ay2, $ay1 - $by2, 0.0)}]
+    return [expr {hypot($dx, $dy)}]
+}
+
+proc pf_box {x1 y1 x2 y2} {
+    return [list [expr {min($x1, $x2)}] [expr {min($y1, $y2)}] [expr {max($x1, $x2)}] [expr {max($y1, $y2)}]]
+}
+
 proc pf_cells {pattern} {
     return [lsort [array names ::LEFMACRO $pattern]]
 }
@@ -550,6 +578,7 @@ if {$CFG(chip)} {
         array unset side_boxes
         array set side_boxes {}
         set pad_ports {}
+        set pad_recs {}
         foreach pad $CFG(io_pads) {
             lassign $pad side kind name pos
             if {![dict exists $TECH(io_side) $side]} {
@@ -584,14 +613,35 @@ if {$CFG(chip)} {
                 }
             }
             lappend side_boxes($side) [list $name $pos [expr {$pos + $w}]]
+            lappend pad_recs [list $side $kind $name $pos $w]
             if {$kind eq "signal"} {
-                if {![regexp "(input|output|inout)\\s+(wire\\s+|logic\\s+)?$name\\M" $rtl_text]} {
-                    pf_fail "pad $name: no port of that name in the RTL"
-                }
                 if {$suffix eq "_H"} { set hv 1 } else { set hv 0 }
-                set param H_[string toupper $name]
-                if {[regexp "$param\\s*=\\s*1'b(\[01\])" $rtl_text -> val] && $val != $hv} {
-                    pf_fail "pad $name is on the $side side, which takes $cell, but the RTL has $param = 1'b$val"
+                if {[regexp {^(.+)\[(\d+)\]$} $name -> base bit]} {
+                    set found 0
+                    if {[regexp "(input|output|inout)\\s+(wire\\s+|logic\\s+)?\\\[(\\d+):(\\d+)\\\]\\s*$base\\M" $rtl_text -> d t hi lo]} {
+                        scan $bit %d bit
+                        set found [expr {$bit >= min($hi, $lo) && $bit <= max($hi, $lo)}]
+                    }
+                    if {!$found} {
+                        pf_fail "pad $name: no port bit of that name in the RTL"
+                    }
+                    set param H_[string toupper $base]
+                    if {$found && [regexp "$param\\s*=\\s*\\d+'\[sS\]?(\[bBhHdDoO\])(\[0-9a-fA-F_\]+)\\s*;" $rtl_text -> radix digits]} {
+                        set val [expr {([pf_const $radix $digits] >> $bit) & 1}]
+                        if {$val != $hv} {
+                            pf_fail "pad $name is on the $side side, which takes $cell, but bit $bit of $param in the RTL is $val"
+                        }
+                    } elseif {$found && [regexp "$param\\M" $rtl_text]} {
+                        pf_info "pad $name: $param in the RTL is not a plain sized literal, so its pad variant is checked in P&R only"
+                    }
+                } else {
+                    if {![regexp "(input|output|inout)\\s+(wire\\s+|logic\\s+)?$name\\M" $rtl_text]} {
+                        pf_fail "pad $name: no port of that name in the RTL"
+                    }
+                    set param H_[string toupper $name]
+                    if {[regexp "$param\\s*=\\s*1'b(\[01\])" $rtl_text -> val] && $val != $hv} {
+                        pf_fail "pad $name is on the $side side, which takes $cell, but the RTL has $param = 1'b$val"
+                    }
                 }
             }
         }
@@ -644,6 +694,173 @@ if {$CFG(chip)} {
                 }
             }
             if {$pll_ok} { pf_ok "PLL supply bumps sit where TECH(pll_pg_bumps) expects them" }
+        }
+
+        lassign $CFG(fp_margin) ml mb mr mt
+        set space $TECH(ap_check_space)
+        set reach [expr {1.5 * $TECH(bump_pitch)}]
+        set rw [expr {$TECH(ap_route_width) / 2.0}]
+        lassign $TECH(ap_pg_half) shx shy
+        set core_pg $CFG(core_pg_nets)
+        set shapes {}
+        set pad_bumps {}
+        set n_before $PF(fail)
+        foreach b $CFG(bumps) {
+            lassign $b name x y role net
+            if {$role eq "none"} { set net "unassigned bump $name" }
+            lappend shapes [list $net [pf_box [expr {$x - $half}] [expr {$y - $half}] [expr {$x + $half}] [expr {$y + $half}]] "bump $name"]
+            if {$role eq "pad"} { lappend pad_bumps [list $name $x $y $net] }
+            if {$role ne "mesh"} continue
+            if {$x < $ml || $x > $die_w - $mr || $y < $mb || $y > $die_h - $mt} {
+                pf_fail "mesh bump $name ($net) at ($x $y) is outside the core, where there is no $TECH(ap_below_layer) mesh to tie it to"
+            }
+            foreach {dir w off} $TECH(ap_pg_stripes) {
+                set hw [expr {$w / 2.0}]
+                if {$dir eq "h"} {
+                    lappend shapes [list $net [pf_box [expr {$x - $shx}] [expr {$y + $off - $hw}] [expr {$x + $shx}] [expr {$y + $off + $hw}]] "stripe of bump $name"]
+                } else {
+                    lappend shapes [list $net [pf_box [expr {$x + $off - $hw}] [expr {$y - $shy}] [expr {$x + $off + $hw}] [expr {$y + $shy}]] "stripe of bump $name"]
+                }
+            }
+        }
+        array unset tied
+        array set tied {}
+        foreach tie $CFG(ap_ties) {
+            lassign $tie net w x1 y1 x2 y2
+            set hw [expr {$w / 2.0}]
+            if {$x1 == $x2} {
+                set box [pf_box [expr {$x1 - $hw}] $y1 [expr {$x1 + $hw}] $y2]
+            } elseif {$y1 == $y2} {
+                set box [pf_box $x1 [expr {$y1 - $hw}] $x2 [expr {$y1 + $hw}]]
+            } else {
+                pf_fail "AP strap {$tie} is neither horizontal nor vertical"
+                continue
+            }
+            set on_bump {}
+            set on_mesh 0
+            foreach sh $shapes {
+                lassign $sh snet sbox what
+                if {$snet ne $net || [pf_gap $box $sbox] > 1e-6} continue
+                if {[string match "stripe of *" $what]} {
+                    set on_mesh 1
+                } else {
+                    foreach pb $pad_bumps {
+                        if {"bump [lindex $pb 0]" eq $what} { lappend on_bump [lindex $pb 0] }
+                    }
+                }
+            }
+            if {[llength $on_bump] == 0} { pf_fail "AP strap {$tie} does not start on a pad-ring $net bump" }
+            if {!$on_mesh} { pf_fail "AP strap {$tie} does not reach an AP stripe of a $net mesh bump" }
+            foreach n $on_bump { set tied($n) 1 }
+            lappend shapes [list $net $box "strap {$tie}"]
+        }
+        foreach net $core_pg {
+            set n 0
+            set t 0
+            foreach pb $pad_bumps {
+                if {[lindex $pb 3] ne $net} continue
+                incr n
+                if {[info exists tied([lindex $pb 0])]} { incr t }
+            }
+            if {$n > 0 && $t == 0} {
+                pf_fail "$n $net bumps are routed to the pad ring but no AP strap in CFG(ap_ties) joins them to the core mesh"
+            } elseif {$n > 0} {
+                pf_info "$net: $t of $n pad-ring bumps are strapped to the core mesh"
+            }
+        }
+        set supply_at {}
+        foreach rec $pad_recs {
+            lassign $rec side kind name pos w
+            set c [expr {$pos + $w / 2.0}]
+            switch -- $side {
+                bottom { set px $c; set py $depth }
+                top    { set px $c; set py [expr {$die_h - $depth}] }
+                left   { set px $depth; set py $c }
+                right  { set px [expr {$die_w - $depth}]; set py $c }
+            }
+            if {$kind ne "signal"} {
+                lappend supply_at [list $name $kind $px $py]
+                continue
+            }
+            foreach pb $pad_bumps {
+                lassign $pb bname bx by bnet
+                if {$bnet ne $name} continue
+                if {$side in {bottom top}} {
+                    set along [expr {abs($bx - $px)}]
+                    set away  [expr {abs($by - $py)}]
+                    set box [pf_box [expr {$bx - $rw}] $by [expr {$bx + $rw}] $py]
+                    set want [expr {round(($bx - $w / 2.0) / $gx) * $gx}]
+                } else {
+                    set along [expr {abs($by - $py)}]
+                    set away  [expr {abs($bx - $px)}]
+                    set box [pf_box $bx [expr {$by - $rw}] $px [expr {$by + $rw}]]
+                    set want [expr {round(($by - $w / 2.0) / $gy) * $gy}]
+                }
+                if {$along > 1.0} {
+                    pf_fail [format "pad %s (%s) is %.3f off the centre of its bump %s; position %.3f would centre it" $name $side $along $bname $want]
+                } elseif {$away > $reach} {
+                    pf_fail [format "pad %s (%s): its bump %s is %.1f from the pad, further than the first two bump rings" $name $side $bname $away]
+                } else {
+                    lappend shapes [list $name $box "AP route of $name"]
+                }
+            }
+        }
+        foreach {kind net} [list core [lindex $CFG(power_nets) 0] post $TECH(io_post_net)] {
+            array unset fed
+            array set fed {}
+            set n_pads 0
+            foreach sp $supply_at {
+                if {[lindex $sp 1] eq $kind} { incr n_pads }
+            }
+            foreach pb $pad_bumps {
+                lassign $pb bname bx by bnet
+                if {$bnet ne $net} continue
+                set best ""
+                set bd 1e30
+                foreach sp $supply_at {
+                    lassign $sp pname pkind px py
+                    if {$pkind ne $kind} continue
+                    set d [expr {hypot($bx - $px, $by - $py)}]
+                    if {$d < $bd} {
+                        set bd $d
+                        set best $pname
+                    }
+                }
+                if {$best eq "" || $bd > $reach} {
+                    pf_fail "$net bump $bname has no $kind supply pad within [format %.0f $reach] um"
+                } else {
+                    set fed($best) $bname
+                }
+            }
+            foreach sp $supply_at {
+                lassign $sp pname pkind px py
+                if {$pkind eq $kind && ![info exists fed($pname)]} {
+                    pf_fail "supply pad $pname ($kind) is not the nearest $kind pad of any $net bump: it would get no AP route of its own"
+                }
+            }
+            if {$n_pads} { pf_info "$n_pads $kind supply pads, each the nearest one of a $net bump" }
+        }
+        set close {}
+        set n [llength $shapes]
+        for {set i 0} {$i < $n} {incr i} {
+            lassign [lindex $shapes $i] anet abox awhat
+            for {set j [expr {$i + 1}]} {$j < $n} {incr j} {
+                lassign [lindex $shapes $j] bnet bbox bwhat
+                if {$anet eq $bnet} continue
+                set g [pf_gap $abox $bbox]
+                if {$g < $space - 1e-6} {
+                    lappend close [format "%s (%s) and %s (%s): %.3f" $awhat $anet $bwhat $bnet $g]
+                }
+            }
+        }
+        foreach c [lrange $close 0 9] {
+            pf_fail "$TECH(ap_layer) shapes of different nets closer than $space um: $c"
+        }
+        if {[llength $close] > 10} {
+            pf_fail "[expr {[llength $close] - 10}] more $TECH(ap_layer) shape pairs closer than $space um"
+        }
+        if {$PF(fail) == $n_before} {
+            pf_ok "$TECH(ap_layer) plan: [llength $shapes] bump, stripe, strap and straight signal-route shapes, different nets at least $space um apart; [llength $CFG(ap_ties)] straps each join a pad-ring bump to a mesh bump; the routes of the supply bumps are not modelled"
         }
     }
 }

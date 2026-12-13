@@ -43,6 +43,7 @@ proc pnr_step_floorplan {} {
     lassign [pnr_rect [get_db designs .core_bbox]] cx1 cy1 cx2 cy2
     gf_note core_box "$cx1 $cy1 $cx2 $cy2"
 
+    set n_blk 0
     foreach m $CFG(macros) {
         lassign $m name cell x y orient
         lassign [gf_macro_halo $name] hx hy
@@ -58,7 +59,19 @@ proc pnr_step_floorplan {} {
         if {abs($x1 - $x) > 0.002 || abs($y1 - $y) > 0.002} {
             gf_die "macro $name landed at ($x1 $y1), not at ($x $y) as CFG(macros) asks"
         }
+        foreach {pat layers} $CFG(macro_route_block) {
+            if {![string match $pat $cell]} continue
+            set blk "rblk_[string map {/ _} $name]"
+            set box [list $x1 $y1 $x2 $y2]
+            gf_try \
+                [list create_route_blockage -name $blk -layers $layers -rects [list $box] -except_pg_nets] \
+                [list eval_legacy "createRouteBlk -name $blk -layer {$layers} -box {$box} -exceptpgnet"]
+            incr n_blk
+        }
         gf_note "macro_[file tail $name]" "$cell at $x1 $y1 $x2 $y2 $orient, halo $hx $hy"
+    }
+    if {$n_blk} {
+        gf_note macro_route_block "$n_blk macros covered by a routing blockage for signal nets (CFG(macro_route_block)); supply nets excepted"
     }
 
     if {$CFG(chip)} {
