@@ -1,43 +1,49 @@
-# Physical design flow notes (M0)
+# Physical design flow notes
 
-Owner: Haseeb. Task H-1 of `docs/milestones/M0.md`: what the flow does at each stage, which
-values come from TSMC's N16 reference (keep) and which belong to our design (change), and the
-legacy to Stylus command map. It describes our flow; it does not walk through the Lab's own
-scripts stage by stage. The numbers of the M0 chip are in `results/m0/summary.md`; the floorplan
-values are in spec §7.
+Owner: Haseeb. Task H-1 of `docs/milestones/M0.md`, extended for M1 (the `m1/genasm_top` design
+and the power stage, 47d5b7c): what the flow does at each stage, which values come from TSMC's
+N16 reference (keep) and which belong to our design (change), and the legacy to Stylus command
+map. It describes our flow; it does not walk through the Lab's own scripts stage by stage. The
+numbers of the M0 chip are in `results/m0/summary.md`; the floorplan values are in spec §7.
 
 ## 1. What is where
 
 | Path | What it does |
 |---|---|
 | `flow/common/tech.tcl` | every N16 cell name, layer, rule name and supply number the flow uses. Edit only this file when the PDK disagrees |
-| `flow/common/design_config.tcl` | per design: top, filelist, modes and SDCs, views, die and margins, macros, pads, bumps |
+| `flow/common/design_config.tcl` | per design (`<ms>/<design>`): top, filelist, modes and SDCs, views, die and margins, macros, pads, bumps, power blocks; `CFG_DEFAULT_DESIGN` is the chip of each milestone |
 | `flow/common/mmmc.tcl` | the 5 corners of D-004 times the design's constraint modes; shared by Genus, Innovus and Tempus |
 | `flow/common/preflight.tcl` | plain `tclsh`, no license: checks `tech.tcl` and `design_config.tcl` against the real LEFs, libraries and RTL before any tool starts |
 | `flow/common/procs.tcl`, `setup.tcl`, `stage.sh`, `query.tcl` | shared helpers: gates, summaries, filelist reader, log checks |
 | `flow/syn/` | Genus |
 | `flow/pnr/` | Innovus in Stylus mode, eight steps with a saved database after each; `chip_procs.tcl` holds the pad ring, bumps, RDL and PLL supplies |
 | `flow/rc/`, `flow/sta/` | Quantus SPEF per RC corner; Tempus, all views, SDF |
+| `flow/power/` | Voltus: static power at `typ_tt25`, total and per block |
 | `flow/pv/` | Calibre: dummy fill, DRC and antenna, LVS |
+| `flow/lec/`, `flow/gls/` | Conformal and gate-level simulation (Lixuan) |
 | `flow/pnr/run_fp_study.sh`, `fp_study.tcl`, `flow/common/fp_study.tcl` | macro floorplan study (`make fpstudy`, spec §7.3) |
 
-Designs: `pc0_core` (core only: one SRAM, an LFSR, 4 ports), `pc_top` (the M0 chip),
+Designs, `MS=m0`: `pc0_core` (core only: one SRAM, an LFSR, 4 ports), `pc_top` (the M0 chip),
 `fp_study_top` (placeholder netlist for the floorplan study, synthesis and `make fpstudy` only).
+`MS=m1`: `genasm_top` (the M1 chip, spec §7.4).
 
 ## 2. Running it
 
 ```sh
 source env/setup.csh      # tcsh; env/setup.sh for bash
 make check-env
-make signoff MS=m0 DESIGN=pc_top     # syn pnr lec rc sta fill drc lvs
+make signoff MS=m1 DESIGN=genasm_top     # syn pnr lec rc sta fill drc lvs
+make power   MS=m1 DESIGN=genasm_top     # after pnr and rc; not part of signoff
 ```
+
+The M0 chip is `MS=m0 DESIGN=pc_top`, the defaults.
 
 - Every stage runs the preflight first where it matters (`syn`, `pnr`, `fpstudy`) and stops if
   it fails. `tclsh flow/common/preflight.tcl` runs it alone in a few seconds.
 - Outputs go to `runs/<ms>/<stage>/<design>/` with `logs/`, `reports/`, `outputs/` and, for
   P&R, `dbs/` (the floorplan study uses `runs/<ms>/fpstudy/<arrangement>/`). Each stage writes
   `reports/summary.rpt` with one PASS/FAIL/INFO line per check and exits nonzero on a FAIL or a
-  Tcl error. `syn`, `pnr`, `rc` and `sta` also fail on a tool error line that is not listed in
+  Tcl error. `syn`, `pnr`, `rc`, `sta` and `power` also fail on a tool error line that is not listed in
   `flow/<stage>/waivers.txt` (one regular expression per line); the Calibre stages judge the
   result databases instead, and the floorplan study only counts error lines.
 - P&R steps: `init floorplan power place cts route finish export`. `make pnr DESIGN=pc_top
@@ -46,8 +52,8 @@ make signoff MS=m0 DESIGN=pc_top     # syn pnr lec rc sta fill drc lvs
 - Keep the clone in the home directory. Under `/tmp` on `ecs04` Innovus cannot create its
   timing-graph backup directory during post-route hold optimization, and `make pnr` stops at
   once there (`PNR_ALLOW_TMP=1` runs anyway).
-- Pass `DESIGN=` on every `make` line. In tcsh a `setenv DESIGN` from an earlier command
-  selects that design with no warning.
+- Pass `MS=` and `DESIGN=` on every `make` line. Without `MS=m1` a stage runs on the M0 chip, and
+  in tcsh a `setenv DESIGN` from an earlier command selects that design with no warning.
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -63,20 +69,24 @@ make signoff MS=m0 DESIGN=pc_top     # syn pnr lec rc sta fill drc lvs
 | `FP_PLOT_ONLY` | 0 | 1 makes `make fpstudy` draw the floorplans and skip Innovus |
 | `FROM`, `TO` | all steps | first and last P&R step of `make pnr` |
 | `PREFLIGHT` | 1 | 0 skips the preflight |
+| `POWER_ACTIVITY` | none | activity file for `make power` (absolute path). Without it the run is vectorless: `TECH(power_input_activity)` and `TECH(power_sequential_activity)`, both 0.2 |
+| `POWER_SCOPE` | none | instance path of the top in that simulation, for example `tb/h/dut`; required with `POWER_ACTIVITY` |
+| `POWER_ACTIVITY_FORMAT` | from the file name | `VCD`, `SAIF`, `FSDB`, `TCF` or `SHM` |
+| `POWER_START`, `POWER_END` | whole file | time window of the activity file |
 | `THREADS` | 16 | Genus, Innovus and Tempus threads |
 
 ## 3. Conventions that touch other people
 
-- Run directories are per design: `runs/m0/syn/pc_top/outputs/`.
+- Run directories are per milestone and design: `runs/m1/syn/genasm_top/outputs/`.
 - View names are `<mode>_<corner view>`: `func_setup_ssm40`, `bypass_hold_ff125`. Setup is
-  checked in the ss views and hold in the ff views (D-004); `typ_tt25` is defined for power
-  reporting, and no power stage exists yet.
-- Hand-off files:
-  - `runs/m0/syn/<design>/outputs/<top>.v`, `rtl2syn.do`, `<top>.<mode>.sdc`
-  - `runs/m0/pnr/<design>/outputs/<top>.v` (no physical cells), `<top>.lvs.v`, `<top>.def.gz`, `<top>.gds.gz`
-  - `runs/m0/sta/<design>/outputs/<top>.<mode>_setup_ssm40.sdf.gz` (max) and `<top>.<mode>_hold_ff125.sdf.gz` (min)
-  - `runs/m0/fill/<design>/outputs/<top>.filled.oas.gz`: the final layout, checked by DRC and
+  checked in the ss views and hold in the ff views (D-004); `func_typ_tt25` is the power view.
+- Hand-off files, in `runs/<ms>/`:
+  - `syn/<design>/outputs/<top>.v`, `rtl2syn.do`, `<top>.<mode>.sdc`
+  - `pnr/<design>/outputs/<top>.v` (no physical cells), `<top>.lvs.v`, `<top>.def.gz`, `<top>.gds.gz`
+  - `sta/<design>/outputs/<top>.<mode>_setup_ssm40.sdf.gz` (max) and `<top>.<mode>_hold_ff125.sdf.gz` (min)
+  - `fill/<design>/outputs/<top>.filled.oas.gz`: the final layout, checked by DRC and
     antenna. LVS compares `<top>.merged.oas.gz` (before fill) with `<top>.lvs.v`
+  - `power/<design>/reports/power.rpt` and `power_<block>.rpt` (`CFG(power_blocks)`)
 - Hierarchy is kept in synthesis (`auto_ungroup none`). The SDC's `u_clk_rst_gen/u_pll/FOUT`, the
   GLS `-defparam` on the PLL and the `*_sync_q1` flop names depend on it.
 - `u_clk_rst_gen/u_clk_mux` and every other `CK*` cell instantiated in RTL are preserved;
@@ -90,7 +100,7 @@ The main gates. The scripts are the full list (`gf_gate` in `flow/`, `pf_fail` i
 
 | Stage | FAIL if |
 |---|---|
-| preflight | a file, cell, site, layer, NDR or supply pin used by the flow is not in the PDK; die, margins or a macro are off the site and row grid; an odd row count; a macro is rotated by 90°, does not fit or overlaps; a pad is off grid, overlaps, or is on a side its cell variant does not allow; a bump is outside the die, a signal pad has no bump, or the PLL supply bumps are not where `TECH(pll_pg_bumps)` puts them; an instance path is not in the RTL |
+| preflight | a file, cell, site, layer, NDR or supply pin used by the flow is not in the PDK; die, margins or a macro are off the site and row grid; an odd row count; a macro is rotated by 90°, does not fit or overlaps; a pad is off grid, overlaps, or is on a side its cell variant does not allow (bus pads bit by bit, from the `H_<SIGNAL>` vector in the RTL); a bump is outside the die, a signal pad has no bump, or the PLL supply bumps are not where `TECH(pll_pg_bumps)` puts them; an instance path is not in the RTL. The AP plan (see below) |
 | syn | a latch or an unresolved reference; the dont_use list matches nothing; a preserved cell is gone; negative setup slack; no netlist or LEC dofile |
 | pnr | odd row count or wrong first-row orientation; a macro not at its position; no endcaps or taps; at chip level: pads, pad fillers, bumps, AP routes, PLL supply islands or their vias not as configured; open supply connections after the power step; unplaced instances; Innovus DRC or real connectivity problems, or a report whose count cannot be read; negative or missing setup or hold slack in any P&R view; missing netlist, DEF or GDS |
 | rc | a SPEF is missing |
@@ -98,6 +108,23 @@ The main gates. The scripts are the full list (`gf_gate` in `flow/`, `pf_fail` i
 | fill | a dummy layout or the merged layout is missing; the corner fill step did not run |
 | drc | any DRC or antenna result that is not waived in `flow/pv/drc_waivers.txt` (one line: design, rule, reason); a filled layout older than the P&R GDS |
 | lvs | the verdict is not CORRECT. ERC results are a warning only |
+| power | no total in `reports/power.rpt`. There is no limit: the total is printed next to `CFG(power_budget_mw)` (312 mW, plan §7.2), and a block that is not found is a warning |
+
+**AP plan (preflight, chip designs).** Before any tool starts, the preflight draws the AP shapes
+the flow will make (bumps, stripes of the mesh bumps, the straps of `CFG(ap_ties)` and a straight
+route per signal pad) and fails if shapes of different nets are closer than `TECH(ap_check_space)`
+(2 µm), a mesh bump lies outside the core, a signal pad is more than 1 µm off the centre of its
+bump or further away than the first two bump rings, a strap does not join a pad-ring bump to a
+mesh bump, or a supply pad and its bump have no partner within reach. The routes of the supply
+bumps are not modelled.
+
+**Macro routing blockage.** `CFG(macro_route_block)` covers a macro with a routing blockage on
+the listed layers for signal nets only. `genasm_top` uses it for M4 over the TS6 macros, whose
+supply pins are on M4.
+
+**Hold after routing.** If a hold view is still negative after the first
+`opt_design -post_route -setup -hold`, the route step runs `opt_design -post_route -hold` once
+more and says so (`route_hold_pass2`).
 
 **Connectivity.** Every cell in this library has `VPP` on the `NW` layer and `VBB` on `PW`.
 The flow ties them to `VDD`/`VSS`, and `check_connectivity` then reports each well shape as
@@ -114,8 +141,14 @@ Calibre checks them.
 **Unconstrained endpoints.** The reviewed list of `pc0_core` holds the SRAM pins tied to
 constants (`BWEB`, `RTSEL`, `WTSEL`, `SLP`, `DSLP`, `SD`) and the reset synchronizer's `CDN`
 pins and tied `D` behind the `rst_n` false path. That of `pc_top` holds the SRAM's `RTSEL`,
-`WTSEL`, `SLP`, `DSLP`, `SD` and the status outputs `pll_lock` and `heartbeat`. An entry that
-matches nothing produces a warning in the summary, not a FAIL.
+`WTSEL`, `SLP`, `DSLP`, `SD` and the status outputs `pll_lock` and `heartbeat`. That of
+`genasm_top` holds `pll_lock` and `heartbeat` only. An entry that matches nothing produces a
+warning in the summary, not a FAIL.
+
+**Known gaps (2026-12-13, M1.md H1-4).** The `sta` gate for unconstrained endpoints misses every pin
+whose name is so long that Tempus prints it on a line of its own: for `genasm_top` it counts 2 of
+683. All of them were checked by hand and are harmless. And no stage gates on `max_transition`:
+read that section of `sta/<design>/reports/all_violators.rpt` after every run.
 
 ## 5. From TSMC's reference (keep) and ours (change)
 
@@ -140,7 +173,7 @@ The reference is the Lab chip in `$ADFP_KIT/Lab/Work/top/02_netlist_to_gds`.
 | CTS targets | skew 0.03 ns, max transition 0.08 ns | ours |
 | Hold | cells `BUFFD1/2` and `DEL025/050/075`; target slack 0.010 ns in P&R so that signoff is not at zero | ours |
 | Stream-out | GDS at 1000 units per micron (`TECH(gds_unit)`), the precision the Calibre decks expect | keep |
-| FEOL fill at the pad-ring corners | `flow/pv/drv_fill_seam.tcl` moves the first fill row beside each corner cell to 0.672 µm from it | ours. The fill deck left a poly-free strip there (`PO.S.25`, `PO.A.4`). 0.672 is the spacing the deck itself produced at the one clean corner, not a rule value |
+| FEOL fill at the pad-ring corners | `flow/pv/drv_fill_seam.tcl` moves the first fill row beside each corner cell to 0.672 µm from it | ours. The fill deck left a poly-free strip there (`PO.S.25`, `PO.A.4`). 0.672 is the spacing the deck itself produced at the one clean corner, not a rule value. Only a row one step (`TECH(fill_seam_step)`, 0.48 µm) further away is moved, by that step; a row at any other distance stays where the deck put it and is listed in `logs/fill_seam.log` |
 | OCV derates | none set | change if the course asks for them |
 
 Chip power build order (it matters, the PLL island step rewrites vias): rails, M10 and M11,
