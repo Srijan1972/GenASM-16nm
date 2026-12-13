@@ -80,13 +80,21 @@ module tb;
     load_set("vectors_filter");
     load_set("vectors_window");
     $display("%0d cases", cases.size());
+`ifdef GLS
+    `CHECK_TRUE(cases.size() >= 50);     // flow/gls/run.sh builds a small set for the netlist
+`else
     `CHECK_TRUE(cases.size() >= 800);
+`endif
 
     run_mode(1);
     run_mode(0);
 
     $display("%0d result records: %0d hits, %0d misses", h.n_results, h.n_hits, h.n_misses);
+`ifdef GLS
+    `CHECK_TRUE(h.n_hits > 150 && h.n_misses > 10);
+`else
     `CHECK_TRUE(h.n_hits > 2000 && h.n_misses > 200);
+`endif
     tb_finish();
   end
 

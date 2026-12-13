@@ -12,13 +12,13 @@ from a fresh clone at the final commit; until then there is no `genasm_top.gds.m
 | Commit | `2f0e47d` (`main`); RTL and SDC are those of tag `m1-rtl-v1` |
 | Where | `ecs04`, user `sg9109`, working clone in the home directory, `THREADS=16`, 2026-12-13 |
 | Commands | `make model-test`, `make regress` for `unit` and `chip`; `make syn pnr lec rc sta fill drc lvs power`, each with `MS=m1 DESIGN=genasm_top` |
-| Not run | `make gls` as the repository has it: no `genasm_top` lines in `gls.list` and no vectors (M1.md L1-7). The gate-level results below come from a private copy of the script |
+| Not run | `make gls` in this clone: it had no `genasm_top` lines in `gls.list` and no vectors then. Rows 12 and 13 below are from Lixuan's clone (`ecs05`, user `lx2349`, same commit plus the L1-7 change, 2026-12-13) |
 
 ## Exit checklist
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, all users | passes for sg9109 in bash; the others are open | All |
+| 1 | `make check-env`, all users | passes for sg9109 in bash and for lx2349 in bash and tcsh; ak13118 is open | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Spec v1.1 frozen; D-012, D-013, D-014 accepted | open: D-014 is proposed, §7.4 written | All |
 | 4 | `regress SUITE=unit` | PASS, 12 of 12 | Lixuan |
@@ -29,8 +29,8 @@ from a fresh clone at the final commit; until then there is no `genasm_top.gds.m
 | 9 | `rc sta` | PASS in all 8 views (table below). Open: slews over the library limit, and a gate that misses most unconstrained endpoints (M1.md H1-4) | Haseeb |
 | 10 | `fill drc` | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 11 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
-| 12 | `gls` | open. Privately: `m1_smoke` and `m1_pll` pass at both corners, 0 timing violations in operation | Lixuan |
-| 13 | `power` | open: vectorless only (table below); needs the activity of L1-7 | Haseeb, Lixuan |
+| 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation. To be rerun if the routed netlist changes | Lixuan |
+| 13 | `power` | open in Haseeb's clone. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone (below) | Haseeb, Lixuan |
 | 14 | This file; layout path and md5 | draft; no md5 | All |
 
 ## Implementation
@@ -85,6 +85,12 @@ A DC run takes n + 70 core cycles (`LAST_CYCLES`, all 32 tasks of `m1_smoke`). L
 | m = 64, n = 127 (the bases that decide the result, D-012) | 560 ns | 197 ns | stream: 1.8 M tasks/s |
 | `m1_dc_regress`, 845 tasks back to back | 408 ns on average | – | measured: 440 ns per task |
 
+With gate-level activity (Lixuan's clone, `make gls ACTIVITY=1`, then `make power` with
+`POWER_ACTIVITY` and `POWER_SCOPE=tb/h/dut`): 34.86 mW, with 49,531 of 49,531 nets annotated from
+the SAIF. DC array 25.29, `dc_ctrl` 3.11, DC-SRAM 2.56, pads 0.69, `stream_rx` 0.43, `stream_tx`
+0.39, SPI 0.25. The workload is the first pass of `m1_pll`: 188 tasks back to back at 1 GHz
+without stalls, 162.4 us, recorded with the `setup_ssm40` delays.
+
 In that regression the array works about a third of the time (163 ns per task on average): the
 8-bit stream is the limit, as D-013 accepted.
 
@@ -113,7 +119,8 @@ results and LVS is CORRECT. `make gls` and `make power` were not run for it.
 
 1. D-014 accepted at the sync, then the v1.1 freeze (E1-2).
 2. Slews and the unconstrained-endpoint gate: Haseeb's decision (M1.md H1-4).
-3. `make gls` for `genasm_top` and an activity file (L1-7), then `make power` with it (H1-3).
+3. `make power` with the L1-7 activity in Haseeb's clone (H1-3); `make gls` again if the slew fix
+   changes the routed netlist.
 4. The fresh-clone run at the final commit. Its numbers replace the ones above.
 
 ## Lessons for M2
@@ -137,4 +144,23 @@ Haseeb (from the notes on PR #26, to be completed):
   as generated (D-014).
 - Hold in bypass mode has 5 ps. After any RTL change, look there first.
 
-Lixuan: to be added.
+Lixuan:
+- A test's `prep.sh` is part of the test: every runner has to call it. `make gls` did not, because
+  the `pc_*` tests had none, and every `m1_*` test failed there for lack of vectors. A new runner
+  in M2 should go through the same entry point as `verif/run_sim.sh`.
+- Size the gate-level subset by simulated time. 8 runs took 1 h 21 min, and `m1_reset` alone took
+  16 to 20 minutes per corner, because it spends milliseconds in bypass mode. The M2 netlist is
+  larger: keep bypass-mode traffic short at gate level and put the volume in PLL mode.
+- `make lec COMPARE=rtl2syn` needs only the synthesized netlist, so it can run while P&R does. The
+  routed comparison takes under a minute.
+- The activity window is a flag in the testbench (`tb.gls_activity`), so the workload is named in
+  the test, not in the flow. With it the power is 34.9 mW, against 92.6 mW vectorless: use the
+  recorded activity for M2's budget, and record the traceback there too.
+- Stopping the PLL in reset leaves one short clock pulse (19,729 `$width` reports in `m1_reset`
+  at the slow corner, none in operation). The reset expression in `gls.list` separates them, as
+  in M0. Any M2 block that must keep state across a PLL stop would need more than that.
+- For WINDOW tasks the reference is the model's window, not an edit-distance oracle: they differ
+  when the text ends before the pattern (dump_format §6 item 9). M2's traceback vectors have to
+  come from the same model run as the DC vectors.
+- No functional RTL bug was found in M1; 31 injected faults were all caught. The (w, i, d)
+  scoreboard needs no change for M2's window loop.

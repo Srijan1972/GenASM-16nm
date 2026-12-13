@@ -23,6 +23,11 @@ module tb;
 
   genasm_case cases[$];
 
+  // 1 while the representative workload runs: the back-to-back tasks without stalls. Gate-level
+  // simulation records switching activity for the power analysis in this window only
+  // (flow/gls/run.sh, ACTIVITY=1), so that reset, PLL lock and the SPI reads are left out.
+  bit gls_activity = 1'b0;
+
   task automatic load_set(input string dir);
     string      names[$];
     genasm_case c;
@@ -63,7 +68,9 @@ module tb;
     h.spi_expect(h.A_STATUS, h.idle_status(), "(STATUS)");
 
     t0 = $realtime;
+    gls_activity = 1'b1;
     run_all(0, 0);
+    gls_activity = 1'b0;
     $display("%0d tasks back to back at 1 GHz / 100 MHz in %0.1f us", cases.size(), ($realtime - t0) / 1000.0);
     run_all(25, 25);
 

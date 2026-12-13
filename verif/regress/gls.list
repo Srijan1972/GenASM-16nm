@@ -1,6 +1,6 @@
 # Gate-level regression: `make gls MS=m0 DESIGN=<design>` (flow/gls/run.sh).
 # One line per test:
-#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset expression>
+#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset expression>  [activity]
 # The test's own testbench is reused; its RTL is replaced by the routed netlist of <design>.
 # The reset expression is 0 while the design is held in reset and 1 in operation. It is a
 # Verilog expression over testbench signals, written without spaces: the reset pin, or a
@@ -17,3 +17,13 @@ pc_top    pc_sram           tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock
 pc_top    pc_fill_checksum  tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
 pc_top    pc_clock          tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
 pc_top    pc_reset          tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+
+# genasm_top (M1). The reset expression is pc_top's: the stream-domain reset comes from the same
+# request as the core's (spec 6.2, D-013). A subset of the chip suite, sized to the netlist:
+# m1_dc_regress runs with 4 pairs per error rate here (flow/gls/run.sh), m1_pll is the at-speed
+# run through the DC-SRAM and the array, and the one whose workload `make gls ACTIVITY=1`
+# records for the power analysis.
+genasm_top  m1_smoke       tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+genasm_top  m1_dc_regress  tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+genasm_top  m1_pll         tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))  activity
+genasm_top  m1_reset       tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
