@@ -11,6 +11,8 @@ switch -- $key {
     rc_corners {
         if {[lindex $argv 1] eq "sta"} {
             puts [gf_rc_corners {setup hold}]
+        } elseif {[lindex $argv 1] eq "power"} {
+            puts [gf_rc_corners typ]
         } else {
             puts [gf_rc_corners]
         }

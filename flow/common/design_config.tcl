@@ -43,6 +43,8 @@ set CFG(gds_merge)      {stdcell_gds sram_gds}
 set CFG(lvs_ips)        {stdcell sram}
 set CFG(fp_study)       0
 set CFG(macro_route_block) {}
+set CFG(power_blocks)   {}
+set CFG(power_budget_mw) 312
 
 switch -- "$MS/$DESIGN" {
     m0/pc0_core {
@@ -245,6 +247,16 @@ switch -- "$MS/$DESIGN" {
         set CFG(macro_halos) [list u_clk_rst_gen/u_pll $TECH(pll_halo)]
         set CFG(pll_inst)    u_clk_rst_gen/u_pll
         set CFG(macro_route_block) {TS6N16ADFPCLLLVTA128X64M4FWSHOD {M4}}
+        set CFG(power_blocks) {
+            dc_array  hier  u_genasm_core/u_dc_array
+            dc_ctrl   hier  u_genasm_core/u_dc_ctrl
+            dc_sram   hier  u_genasm_core/u_dc_sram
+            stream_rx hier  u_genasm_core/u_stream_rx
+            stream_tx hier  u_genasm_core/u_stream_tx
+            spi       hier  u_genasm_core/u_spi
+            pll       inst  u_clk_rst_gen/u_pll
+            pads      hier  u_pad_*
+        }
 
         set CFG(io_pads) {
             {left   signal pll_pd       343.872}

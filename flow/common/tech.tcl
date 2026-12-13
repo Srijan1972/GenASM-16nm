@@ -166,3 +166,7 @@ set TECH(pll_pg_bumps) {
     VSS  {116.3 134.684}
     VSS  {116.3 348.684}
 }
+
+set TECH(power_input_activity)      0.2
+set TECH(power_sequential_activity) 0.2
+set TECH(power_cpus)                8
