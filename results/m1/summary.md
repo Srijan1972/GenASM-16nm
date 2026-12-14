@@ -1,40 +1,38 @@
 # M1 results: filter chip `genasm_top`
 
-**Status: draft, 2026-12-13. Not the sign-off.** This is E1-3 step 3
-([docs/milestones/M1.md](../../docs/milestones/M1.md)) filled in from a trial run in a working
-clone, to show where the chip stands and what the final run has to replace. The sign-off run comes
-from a fresh clone at the final commit; until then there is no `genasm_top.gds.md5` and no tag `m1`.
-The routed netlist has changed since this run: PR #30 (2026-12-14) repairs the slews and limits the
-load on the PLL output. Its results are in M1.md section 1 (setup +44 ps, hold +7 ps); the
-implementation, timing and power numbers below are still those of the run in the next table.
+**Status: signed off 2026-12-14.** This file is E1-3 step 3 ([docs/milestones/M1.md](../../docs/milestones/M1.md)).
+The results below come from the final fresh-clone run at `d65b623`, except where a line names another
+run. All 14 exit-checklist items pass. The final layout's path and md5 are in
+[genasm_top.gds.md5](genasm_top.gds.md5). The `m1` tag goes on the merge commit that adds this version
+of the file; nothing outside `results/m1/` changes between the run and the tag.
 
 ## The run these numbers come from
 
 | | |
 |---|---|
-| Commit | `2f0e47d` (`main`); RTL and SDC are those of tag `m1-rtl-v1` |
-| Where | `ecs04`, user `sg9109`, working clone in the home directory, `THREADS=16`, 2026-12-13 |
-| Commands | `make model-test`, `make regress` for `unit` and `chip`; `make syn pnr lec rc sta fill drc lvs power`, each with `MS=m1 DESIGN=genasm_top` |
-| Not run | `make gls` in this clone: it had no `genasm_top` lines in `gls.list` and no vectors then. Rows 12 and 13 below are from Lixuan's clone (`ecs05`, user `lx2349`), rebuilt at `9da33cf` (the slew fix, new routed netlist) on 2026-12-14 |
+| Commit | `d65b623` (`main`, PR #35); RTL and SDC are those of tag `m1-rtl-v1`. `rtl/`, `flow/`, `verif/`, `model/` and `env/` have not changed since `f31b080` |
+| Where | `ecs04`, user `sg9109`, fresh clone in `~/ASOC/Project/GenASM-16nm` (NFS home), `THREADS=16`, 2026-12-14, 14:29 to 18:28 |
+| Commands | E1-3 step 1: `make check-env` (bash, zsh and tcsh), `make model-test`, `make regress SUITE=unit`, `make regress SUITE=chip`, then with `MS=m1 DESIGN=genasm_top`: `make signoff`, `make gls ACTIVITY=1`, and `make power` with that activity file. One pass from `syn`, no restart. Every command passed |
+| Earlier runs | 2026-12-13 at `2f0e47d` in a working clone, before the slew repair of PR #30; 2026-12-14 at `8e19f57` (Srijan, `ecs04`) and `9da33cf` (Lixuan, `ecs05`), with the flow of this run. Those two have the same worst slacks as this run |
 
 ## Exit checklist
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, all users | passes for all three in bash and tcsh (ak13118 on 2026-12-14) | All |
-| 2 | `make model-test` | PASS | Lixuan |
+| 1 | `make check-env`, all users | PASS for sg9109 in bash, zsh and tcsh in this run; lx2349 and ak13118 pass in bash and tcsh (ak13118 on 2026-12-14, `ecs03`) | All |
+| 2 | `make model-test` | PASS, including the C-model checks of the M1 case sets | Lixuan |
 | 3 | Spec v1.1 frozen; D-012, D-013, D-014 accepted | done on 2026-12-14 | All |
 | 4 | `regress SUITE=unit` | PASS, 12 of 12 | Lixuan |
 | 5 | `regress SUITE=chip` | PASS, 11 of 11 | Lixuan |
 | 6 | `syn` | PASS: 0 unresolved, 0 latches, +286 ps worst setup slack over 3 setup views | Haseeb |
 | 7 | `pnr` | PASS: 0 Innovus DRC violations, 0 real connectivity problems, setup and hold met in all 7 P&R views | Haseeb |
-| 8 | `lec` | PASS: rtl2syn 10,207 equivalent points (82 module pairs), syn2route 10,207; 0 non-equivalent, aborted or uncompared. The same in Lixuan's clone at `9da33cf` | Lixuan |
-| 9 | `rc sta` | PASS in all 8 views (table below). This run had 812 pins over the library's slew limit and a gate that missed most unconstrained endpoints; both are closed by PR #30 (M1.md H1-4) | Haseeb |
+| 8 | `lec` | PASS: rtl2syn 10,207 equivalent points (82 module pairs), syn2route 10,207; 0 non-equivalent, aborted or uncompared | Lixuan |
+| 9 | `rc sta` | PASS in all 8 views (table below); 0 pins over the library's slew, load or fanout limits; 683 unconstrained endpoint pins, all on the reviewed list `CFG(unconstrained_ok)` | Haseeb |
 | 10 | `fill drc` | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 11 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
-| 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation; 8 runs in 1 h 23 min, on the routed netlist of PR #30 with the tests of `f31b080` | Lixuan |
-| 13 | `power` | open: the final run makes the number of record. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone at `9da33cf` (below) | Haseeb, Lixuan |
-| 14 | This file; layout path and md5 | draft; no md5 | All |
+| 12 | `gls` | PASS: 8 of 8, 0 timing violations in operation (table below), with `m1_pll` at 1 GHz in PLL mode | Lixuan |
+| 13 | `power` | 34.87 mW at `func_typ_tt25` with the activity of this run's `make gls`, against the 312 mW budget (below) | Haseeb, Lixuan |
+| 14 | This file; layout path and md5 | done: this file and [genasm_top.gds.md5](genasm_top.gds.md5) | All |
 
 ## Implementation
 
@@ -43,39 +41,73 @@ implementation, timing and power numbers below are still those of the run in the
 | Die / core | 1685.52 × 1684.224 µm / 1285.92 × 1287.936 µm, 2236 rows (spec §7.4) |
 | I/O | 31 signal pads (10 `PDCDG_H`, 21 `PDCDG_V`), 2 `PVDD1CDGM` + 3 `PVDD2CDGM`, 4 corners, 1163 pad fillers; 98 bumps, 34 AP routes |
 | Macros | 8 × `TS6N16ADFPCLLLVTA128X64M4FWSHOD`, 1 × `N16ADFP_PLL` |
-| Instances | 48,888 logical; 702,270 with physical cells |
-| Core density | 1.57 % standard cells, 12 % with the macros (Innovus, post-route, without fillers) |
+| Instances | 49,115 logical; 702,429 with physical cells |
+| Core density | 1.58 % standard cells, 12 % with the macros (Innovus, post-route, without fillers) |
+
+Innovus reports 18 antenna violations by the LEF data, which its router cannot repair because the
+library has no diode cell. The Calibre antenna deck decides, and it has 0 results (row 10).
 
 Cell area after routing, per block:
 
 | Block | Area (µm²) |
 |---|---|
-| DC array (64 PEs) | 17,029 |
-| DC-SRAM (8 macros and their registers) | 47,550 |
-| `dc_ctrl` | 2,361 |
+| DC array (64 PEs) | 17,059 |
+| DC-SRAM (8 macros and their registers) | 47,567 |
+| `dc_ctrl` | 2,365 |
 | Streams: `stream_rx`, `stream_tx` with their FIFOs | 481, 288 |
 | SPI slave | 432 |
 | Clocks and resets (the PLL is ≈ 129,600) | 129,613 |
 | Signal pads, 31 × 1,650 | 51,154 |
-| Total | 249,790 |
+| Total | 249,841 |
 
 ### Timing, Tempus with Quantus SPEF (worst slack, ns)
 
 | View | func | bypass |
 |---|---|---|
-| setup `ss0p72vm40c` | +0.075 | +0.558 |
-| setup `ss0p72v125c` | +0.045 | +0.542 |
+| setup `ss0p72vm40c` | +0.074 | +0.581 |
+| setup `ss0p72v125c` | +0.044 | +0.558 |
 | hold `ff0p88v125c` | +0.014 | +0.008 |
-| hold `ff0p88vm40c` | +0.011 | +0.005 |
+| hold `ff0p88vm40c` | +0.011 | +0.007 |
 
-The critical path is in the task loader: `stream_rx` state → token kind → `dc_ctrl` `tok_ready` →
-load enable of the 512 bitmask flops. `pc_top` had +0.097 ns.
+func = core on the 1 GHz PLL clock, bypass = core on the 25 MHz reference. The critical path is in the
+task loader: `stream_rx` state → token kind → `dc_ctrl` `tok_ready` → load enable of the 512 bitmask
+flops. `pc_top` had +0.097 ns in M0.
 
-### Power, Voltus, vectorless (`func_typ_tt25`, input and sequential activity 0.2)
+### Gate-level simulation (SDF from Tempus)
 
-92.6 mW in total, against the 312 mW budget: DC array 43.1, DC-SRAM 36.7, `dc_ctrl` 5.2, pads 2.8,
-`stream_rx` 0.7, `stream_tx` 0.6, SPI 0.5, and 3.0 outside these blocks. The PLL's library model
-reports 0.01 mW, so the PLL is not really in this number.
+| Test | Results checked | `setup_ssm40` (max) | `hold_ff125` (min) |
+|---|---|---|---|
+| `m1_smoke` | 32 | PASS | PASS |
+| `m1_dc_regress`, short (4 pairs per error rate) | 244 | PASS | PASS |
+| `m1_pll` (1 GHz, back to back) | 376 | PASS | PASS |
+| `m1_reset` | 24 resets | PASS (19,749 timing-check violations, all inside the reset state) | PASS |
+
+No run has a timing violation in operation. The violations of `m1_reset` are 19,743 `$width` and
+6 `$setuphold` reports while the reset expression of `verif/regress/gls.list` is false: the short clock
+pulse when the PLL stops, as in M0 (M1.md L1-7). In every run the 22 synchronizer first stages run
+without timing checks, as intended.
+
+### Power, Voltus, with gate-level activity (`func_typ_tt25`)
+
+**34.87 mW** in total, against the 312 mW budget: internal 28.02, switching 6.20, leakage 0.65.
+
+| Block | mW | Share |
+|---|---|---|
+| DC array | 25.30 | 72.6 % |
+| `dc_ctrl` | 3.11 | 8.9 % |
+| DC-SRAM | 2.56 | 7.3 % |
+| Signal pads | 0.69 | 2.0 % |
+| `stream_rx`, `stream_tx` | 0.43, 0.39 | 1.2 %, 1.1 % |
+| SPI slave | 0.25 | 0.7 % |
+| Outside these blocks, with the PLL's 0.01 | 2.14 | 6.1 % |
+
+- The workload is the first pass of `m1_pll`: 188 tasks back to back at 1 GHz without stalls, 162.4 µs,
+  recorded with the `setup_ssm40` delays. All 49,758 nets are annotated from the SAIF file.
+- The PLL is not really in this number: its library model reports 0.01 mW.
+- The stream limits the load on the array (next section), so this is the power at the chip's real
+  throughput, not with the array always busy.
+- Vectorless (input and sequential activity 0.2) the trial run of 2026-12-13 had 92.6 mW: DC array 43.1,
+  DC-SRAM 36.7. This was not repeated on the final netlist.
 
 ### Cycles and throughput (1 GHz core, 100 MHz stream)
 
@@ -88,12 +120,6 @@ A DC run takes n + 70 core cycles (`LAST_CYCLES`, all 32 tasks of `m1_smoke`). L
 | m = 64, n = 127 (the bases that decide the result, D-012) | 560 ns | 197 ns | stream: 1.8 M tasks/s |
 | `m1_dc_regress`, 845 tasks back to back | 408 ns on average | – | measured: 440 ns per task |
 
-With gate-level activity (Lixuan's clone, `make gls ACTIVITY=1`, then `make power` with
-`POWER_ACTIVITY` and `POWER_SCOPE=tb/h/dut`), on the netlist of `9da33cf`: 34.87 mW, with 49,758
-of 49,758 nets annotated from the SAIF (34.86 mW on the netlist before the slew fix). DC array 25.30, `dc_ctrl` 3.11, DC-SRAM 2.56, pads 0.69, `stream_rx` 0.43, `stream_tx`
-0.39, SPI 0.25. The workload is the first pass of `m1_pll`: 188 tasks back to back at 1 GHz
-without stalls, 162.4 us, recorded with the `setup_ssm40` delays.
-
 In that regression the array works about a third of the time (163 ns per task on average): the
 8-bit stream is the limit, as D-013 accepted.
 
@@ -101,42 +127,48 @@ In that regression the array works about a third of the time (163 ns per task on
 
 | Stage | Time | Stage | Time |
 |---|---|---|---|
-| `model-test` | 78 s | `lec` | 441 s |
-| `regress unit` | 45 s | `fill` | 292 s |
-| `regress chip` | 112 s | `drc` (DRC + antenna) | 1,246 s |
-| `syn` | 790 s | `lvs` | 49 s |
-| `pnr` | 4,269 s | `power` | 52 s |
-| `rc` | 218 s | gate level, 4 runs (private) | 1,480 s |
-| `sta` | 70 s | | |
+| `model-test` | 78 s | `rc` | 214 s |
+| `regress unit` | 45 s | `sta` | 69 s |
+| `regress chip` | 111 s | `fill` | 302 s |
+| `syn` | 833 s | `drc` (DRC + antenna) | 1,275 s |
+| `pnr` | 5,340 s | `lvs` | 50 s |
+| `lec` | 439 s | `gls` (8 simulations) | 5,502 s |
+| | | `power` | 58 s |
 
-The stages of `make signoff` add up to 2 h 3 min.
+Full `signoff` 8,522 s (2 h 22 min); the whole E1-3 sequence 3 h 59 min. The trial run of 2026-12-13 took
+2 h 3 min for `signoff`. The route step of `pnr` took 1,245 s there and 2,261 s here: since PR #30 it
+alternates hold fixing and slew repair, three rounds in this run.
 
 ### The M0 chip on the M1 flow
 
-PR #26 changed the flow scripts that both chips use, and `pc_top` was not rerun with it. `make signoff
-MS=m0 DESIGN=pc_top` on the same commit and day passes every stage: the worst slack in each of the
-8 timing views is the one in [results/m0/summary.md](../m0/summary.md), DRC and antenna have 0
-results and LVS is CORRECT. `make gls` and `make power` were not run for it.
+Both chips use the same flow scripts. `pc_top` was rerun from `syn` at `8e19f57`, whose `rtl/` and
+`flow/` are those of this run: worst setup +235 ps, worst hold +8 ps, 0 slew, load or fanout violations,
+0 DRC and 0 antenna results, LVS CORRECT (M1.md S1-8). `make gls` and `make power` were not run for it.
+The M0 numbers of record stay those of [results/m0/summary.md](../m0/summary.md).
 
-## Open before the `m1` tag
+## Items closed before the `m1` tag
 
-1. Done on 2026-12-14: D-014 and the v1.1 freeze (E1-2).
-2. Done on 2026-12-14: the slews and the unconstrained-endpoint gate (PR #30, M1.md H1-4).
-3. Done on 2026-12-14: `make lec` and `make gls` again on the routed netlist of PR #30 (`9da33cf`); both
-   pass (M1.md L1-6, L1-7). Open: `make power` for the number of record, with the activity of the
-   final run's own `make gls`.
-4. The fresh-clone run at the final commit. Its numbers replace the ones above.
+1. **D-014 and the spec v1.1 freeze** (E1-2): done on 2026-12-14, PR #31.
+2. **Slews and the unconstrained-endpoint gate**: the trial run had 812 pins over the library's slew
+   limit, and a gate that read 2 of 683 unconstrained endpoint pins. Closed by PR #30 (M1.md H1-4). This
+   run has 0 such pins, and the gate reads all 683.
+3. **`lec` and `gls` on the routed netlist of PR #30**: done in Lixuan's clone (M1.md L1-6, L1-7), and
+   again in this run with the same counts.
+4. **The fresh-clone run** and the power number of record: this file.
+5. **Layout:** the final layout is the Calibre-filled `genasm_top.filled.oas.gz` in `sg9109`'s clone, and
+   [genasm_top.gds.md5](genasm_top.gds.md5) records its path and md5
+   (`md5sum -c results/m1/genasm_top.gds.md5`). It is not in git: it contains merged TSMC layout.
 
 ## Lessons for M2
 
 Srijan:
 - The critical path runs through a combinational handshake between two blocks (`tok_ready` depends
-  on the token's own kind and enables 512 flops). It closed with +45 ps, and the last two buffers
+  on the token's own kind and enables 512 flops). It closed with +44 ps, and the last two buffers
   before the bitmask flops, with fanouts of 38 and 75, take 0.21 ns of it. Put a register stage on
   the token interface before M2 adds to the loader.
 - A control bit that enables a whole PE (`c_act`: 63 loads and more) is the net P&R breaks first.
   Duplicate such flops in the RTL where M2 adds the TB write enables.
-- Synthesis says little about the final slack: +286 ps became +45 ps. Judge M2's RTL on a placed
+- Synthesis says little about the final slack: +286 ps became +44 ps. Judge M2's RTL on a placed
   netlist.
 - The registers without a reset (D-012) work at gate level: no X reached a result in `m1_smoke`
   or `m1_pll`, in bypass or PLL mode.
