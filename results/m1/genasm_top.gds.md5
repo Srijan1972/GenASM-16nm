@@ -1,0 +1,5 @@
+# M1 final layout (E1-3 step 4): genasm_top after Calibre dummy fill. DRC and antenna clean on this
+# file; LVS CORRECT on the merged layout before fill. OASIS, gzip-compressed.
+# Run: commit d65b623, fresh clone ~/ASOC/Project/GenASM-16nm of user sg9109 on ecs04, 2026-12-14 (results/m1/summary.md).
+# Not in git: it contains merged TSMC layout. Check on the server: md5sum -c results/m1/genasm_top.gds.md5
+9f5771c696e960248cf2b8a402b3fadd  /home/sg9109/ASOC/Project/GenASM-16nm/runs/m1/fill/genasm_top/outputs/genasm_top.filled.oas.gz
