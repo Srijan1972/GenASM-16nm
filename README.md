@@ -7,14 +7,14 @@ array, a GenASM-TB traceback engine that emits CIGAR strings, banked SRAM, an SP
 
 Team: Srijan Gupta (RTL lead) · Abdulhaseeb Khan (physical design lead) · Lixuan Xu (verification lead)
 
-> **Current milestone: M1, the pre-alignment filter chip `genasm_top`.**
-> Who does what, in which order, and what is still open: **[docs/milestones/M1.md](docs/milestones/M1.md)**.
+> **M1, the pre-alignment filter chip `genasm_top`, is signed off** (2026-12-14, tag `m1`):
+> **[results/m1/summary.md](results/m1/summary.md)**. Next is M2, the aligner; it has no task list yet.
 > Overall plan: [docs/plan/GenASM_N16_Execution_Plan.pdf](docs/plan/GenASM_N16_Execution_Plan.pdf).
 
 | Milestone | Chip | Top, flow design | State |
 |---|---|---|---|
 | M0 | pipe-cleaner: SPI, registers, one SRAM, PLL, pad ring | `pc_top`, `MS=m0 DESIGN=pc_top` | signed off 2026-12-10, tag `m0` ([results](results/m0/summary.md)) |
-| M1 | filter: edit distance of (text, pattern, k) tasks, 64-PE GenASM-DC array | `genasm_top`, `MS=m1 DESIGN=genasm_top` | in progress; RTL and SDC tagged `m1-rtl-v1` |
+| M1 | filter: edit distance of (text, pattern, k) tasks, 64-PE GenASM-DC array | `genasm_top`, `MS=m1 DESIGN=genasm_top` | signed off 2026-12-14, tag `m1` ([results](results/m1/summary.md)); RTL and SDC tagged `m1-rtl-v1` |
 | M2 | aligner: adds the TB-SRAMs and the traceback (CIGAR) | – | not started |
 | M3 | final sign-off and evaluation against GACT, Edlib and Minimap2 | – | not started |
 
@@ -90,7 +90,7 @@ use `GENASM_ROOT`, `MS`, `DESIGN`, `RUNS`, `STAGE_DIR` and `THREADS`.
 | [docs/spec/dump_format.md](docs/spec/dump_format.md) | golden-model dump and vector format, and how the C model differs from the paper |
 | [docs/decisions.md](docs/decisions.md) | the decision log, D-001 onward |
 | [docs/flow_notes.md](docs/flow_notes.md) | the physical design flow: stages, gates, variables, what comes from TSMC's reference |
-| [results/m0/summary.md](results/m0/summary.md) | the M0 sign-off numbers and the lessons for M1 |
+| [results/m0/summary.md](results/m0/summary.md), [results/m1/summary.md](results/m1/summary.md) | the sign-off numbers of M0 and M1, and the lessons for the next milestone |
 
 ## Layout
 
