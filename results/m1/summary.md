@@ -15,7 +15,7 @@ implementation, timing and power numbers below are still those of the run in the
 | Commit | `2f0e47d` (`main`); RTL and SDC are those of tag `m1-rtl-v1` |
 | Where | `ecs04`, user `sg9109`, working clone in the home directory, `THREADS=16`, 2026-12-13 |
 | Commands | `make model-test`, `make regress` for `unit` and `chip`; `make syn pnr lec rc sta fill drc lvs power`, each with `MS=m1 DESIGN=genasm_top` |
-| Not run | `make gls` in this clone: it had no `genasm_top` lines in `gls.list` and no vectors then. Rows 12 and 13 below are from Lixuan's clone (`ecs05`, user `lx2349`, same commit plus the L1-7 change, 2026-12-13) |
+| Not run | `make gls` in this clone: it had no `genasm_top` lines in `gls.list` and no vectors then. Rows 12 and 13 below are from Lixuan's clone (`ecs05`, user `lx2349`), rebuilt at `9da33cf` (the slew fix, new routed netlist) on 2026-12-14 |
 
 ## Exit checklist
 
@@ -28,12 +28,12 @@ implementation, timing and power numbers below are still those of the run in the
 | 5 | `regress SUITE=chip` | PASS, 11 of 11 | Lixuan |
 | 6 | `syn` | PASS: 0 unresolved, 0 latches, +286 ps worst setup slack over 3 setup views | Haseeb |
 | 7 | `pnr` | PASS: 0 Innovus DRC violations, 0 real connectivity problems, setup and hold met in all 7 P&R views | Haseeb |
-| 8 | `lec` | PASS: rtl2syn 10,207 equivalent points (82 module pairs), syn2route 10,207; 0 non-equivalent, aborted or uncompared | Lixuan |
+| 8 | `lec` | PASS: rtl2syn 10,207 equivalent points (82 module pairs), syn2route 10,207; 0 non-equivalent, aborted or uncompared. The same in Lixuan's clone at `9da33cf` | Lixuan |
 | 9 | `rc sta` | PASS in all 8 views (table below). This run had 812 pins over the library's slew limit and a gate that missed most unconstrained endpoints; both are closed by PR #30 (M1.md H1-4) | Haseeb |
 | 10 | `fill drc` | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 11 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
-| 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation. To be rerun if the routed netlist changes | Lixuan |
-| 13 | `power` | open: the final run makes the number of record. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone (below) | Haseeb, Lixuan |
+| 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation; 8 runs in 1 h 23 min, on the routed netlist of PR #30 with the tests of `f31b080` | Lixuan |
+| 13 | `power` | open: the final run makes the number of record. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone at `9da33cf` (below) | Haseeb, Lixuan |
 | 14 | This file; layout path and md5 | draft; no md5 | All |
 
 ## Implementation
@@ -89,8 +89,8 @@ A DC run takes n + 70 core cycles (`LAST_CYCLES`, all 32 tasks of `m1_smoke`). L
 | `m1_dc_regress`, 845 tasks back to back | 408 ns on average | – | measured: 440 ns per task |
 
 With gate-level activity (Lixuan's clone, `make gls ACTIVITY=1`, then `make power` with
-`POWER_ACTIVITY` and `POWER_SCOPE=tb/h/dut`): 34.86 mW, with 49,531 of 49,531 nets annotated from
-the SAIF. DC array 25.29, `dc_ctrl` 3.11, DC-SRAM 2.56, pads 0.69, `stream_rx` 0.43, `stream_tx`
+`POWER_ACTIVITY` and `POWER_SCOPE=tb/h/dut`), on the netlist of `9da33cf`: 34.87 mW, with 49,758
+of 49,758 nets annotated from the SAIF (34.86 mW on the netlist before the slew fix). DC array 25.30, `dc_ctrl` 3.11, DC-SRAM 2.56, pads 0.69, `stream_rx` 0.43, `stream_tx`
 0.39, SPI 0.25. The workload is the first pass of `m1_pll`: 188 tasks back to back at 1 GHz
 without stalls, 162.4 us, recorded with the `setup_ssm40` delays.
 
@@ -122,8 +122,9 @@ results and LVS is CORRECT. `make gls` and `make power` were not run for it.
 
 1. Done on 2026-12-14: D-014 and the v1.1 freeze (E1-2).
 2. Done on 2026-12-14: the slews and the unconstrained-endpoint gate (PR #30, M1.md H1-4).
-3. `make gls` again, because PR #30 changed the routed netlist, and `make power` with its activity:
-   both in the final run (M1.md L1-7).
+3. Done on 2026-12-14: `make lec` and `make gls` again on the routed netlist of PR #30 (`9da33cf`); both
+   pass (M1.md L1-6, L1-7). Open: `make power` for the number of record, with the activity of the
+   final run's own `make gls`.
 4. The fresh-clone run at the final commit. Its numbers replace the ones above.
 
 ## Lessons for M2
