@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Version | 1.0, frozen 2026-11-28 (task E-3). **v1.1 draft** (M1 task E1-2): §1, §2.2, §3.2, §4, §6 and §8 written by Srijan for D-012 and D-013 (accepted 2026-12-11); §5 note written by Lixuan (2026-12-11); §7.4 written from Haseeb's design entry (2026-12-13), to be accepted with D-014 |
-| Status | 1.0 frozen; the v1.1 sections are drafts until the `docs: freeze spec v1.1` commit |
+| Version | 1.1, frozen 2026-12-14 (M1 task E1-2). Since 1.0 (frozen 2026-11-28, task E-3): §1, §2.2, §3.2, §4, §6 and §8 for the M1 chip (D-011, D-012, D-013); the §5 note on the reference tools; §7 (D-010, D-014) |
+| Status | frozen: changes need a `docs/decisions.md` entry |
 | Section owners | §1 Srijan + Lixuan · §2 Srijan + Haseeb · §3 Srijan · §4 Srijan · §5 Lixuan · §6 Srijan + Haseeb · §7 Haseeb · §8 Srijan |
 
 Rules: every **TBD** has an owner's name and a date next to it. Since the freeze, changes need a
@@ -463,8 +463,8 @@ the M9 rule of §7.2. Neither a_ring nor c_ring can be used in M2 as generated: 
 
 ### 7.4 M1 chip (`genasm_top`)
 
-Design entry `m1/genasm_top` (c12dedd). D-014 (proposed) has the reasons and what they mean
-for the M2 floorplan of D-010.
+Design entry `m1/genasm_top` (c12dedd). D-014 has the reasons and what they mean for the M2
+floorplan of D-010.
 
 | Item | Value | Notes |
 |---|---|---|
@@ -533,7 +533,8 @@ for the M2 floorplan of D-010.
   unused bases of the last word are left as they were.
 - The **loader** (`dc_ctrl`) writes a word when its 32nd base arrives or the text ends: one write
   per 32 bases. The **runner** reads words (n−1)/32 down to 0, one ahead of the base it sends. A
-  slot is loaded while the other runs, so a read and a write never meet in one macro.
+  slot is loaded while the other runs, so the runner's reads and the loader's writes never meet in
+  one macro.
 - The pattern's four bitmasks (4 × 64 bits per slot) are registers in `dc_ctrl`, not SRAM words:
   the loader clears bit m−1−j of `PM[pattern[j]]` for every pattern base j.
 - Not in the DC-SRAM: intermediate R (the level-m rule makes it unnecessary); M2's traceback data
@@ -543,7 +544,10 @@ for the M2 floorplan of D-010.
   front, and the bank of the read is selected one cycle later. A read takes 3 core cycles, a
   write lands at the end of the next cycle.
 - SPI reads of 0x000–0x0FF (§3.2) use the read port while the runner is idle; a tag that goes
-  with each read keeps their data away from `dc_ctrl`.
+  with each read keeps their data away from `dc_ctrl`. The hardware does not stop such a read
+  while the loader writes, so it can meet a write in one macro if the host reads before
+  `STATUS.idle` = 1. If both use the same row, the read returns X; the write still completes (TSMC
+  model, `sram_2p_128x64.sv`), so the task's result is not affected.
 
 ### 8.3 Interfaces inside `genasm_core`
 

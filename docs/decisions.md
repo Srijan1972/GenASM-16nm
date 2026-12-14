@@ -222,8 +222,9 @@ every R and oldR of 99 dumps (FILTER and WINDOW, m = 1 to 64, k = 0 to 200) with
 host's path (MAGIC, TAG, reject record), so a host error costs one task, not the stream.
 
 ### D-014  M1 floorplan
-**Status:** proposed 2026-12-13  **Owner:** Haseeb (H1-1). Written by Srijan from the design entry
-Haseeb merged (c12dedd, PR #26) and Haseeb's notes on it; to be accepted at the next sync.
+**Status:** accepted 2026-12-14 (proposed 2026-12-13)  **Owner:** Haseeb (H1-1). Written by Srijan
+from the design entry Haseeb merged (c12dedd, PR #26) and Haseeb's notes on it. It settles the M1
+floorplan; the choice between the M2 options below gets an entry of its own.
 - **The pad ring sets the die, not the logic.** Each of the 31 signal pads needs a bump of its own
   near the edge, which takes two 7 × 7 bump arrays on the Lab lattice (98 bumps). The die is
   1685.52 × 1684.224 µm (the Lab die less one bump pitch), the core 1285.92 × 1287.936 µm with M0's
