@@ -104,7 +104,7 @@ The main gates. The scripts are the full list (`gf_gate` in `flow/`, `pf_fail` i
 | syn | a latch or an unresolved reference; the dont_use list matches nothing; a preserved cell is gone; negative setup slack; no netlist or LEC dofile |
 | pnr | odd row count or wrong first-row orientation; a macro not at its position; no endcaps or taps; at chip level: pads, pad fillers, bumps, AP routes, PLL supply islands or their vias not as configured; open supply connections after the power step; unplaced instances; Innovus DRC or real connectivity problems, or a report whose count cannot be read; negative or missing setup or hold slack in any P&R view; missing netlist, DEF or GDS |
 | rc | a SPEF is missing |
-| sta | negative or missing slack in any view (including `-0.000`); an unconstrained endpoint that is not on the design's reviewed list (`CFG(unconstrained_ok)`), or a `check_timing` report that cannot be read; a missing SDF |
+| sta | negative or missing slack in any view (including `-0.000`); a pin over the library's `max_transition`, `max_capacitance` or `max_fanout` in `reports/all_violators.rpt`, or a section of that report that cannot be read; an unconstrained endpoint that is not on the design's reviewed list (`CFG(unconstrained_ok)`), or a `check_timing` report whose endpoint records do not add up to its own count; a missing SDF |
 | fill | a dummy layout or the merged layout is missing; the corner fill step did not run |
 | drc | any DRC or antenna result that is not waived in `flow/pv/drc_waivers.txt` (one line: design, rule, reason); a filled layout older than the P&R GDS |
 | lvs | the verdict is not CORRECT. ERC results are a warning only |
@@ -122,9 +122,24 @@ bumps are not modelled.
 the listed layers for signal nets only. `genasm_top` uses it for M4 over the TS6 macros, whose
 supply pins are on M4.
 
-**Hold after routing.** If a hold view is still negative after the first
-`opt_design -post_route -setup -hold`, the route step runs `opt_design -post_route -hold` once
-more and says so (`route_hold_pass2`).
+**Slew and hold repair after routing.** Tempus reads slews on long, weakly driven nets up to
+19 % higher than Innovus does (0.407 ns against 0.343 ns on a PE enable with 68 loads, 2026-12-13;
+P&R times with the NLDM libraries, `sta` with CCS and the Quantus SPEF). So the route step sets
+`opt_drv_margin` to `TECH(drv_margin)` (0.22): Innovus repairs slews and loads to 78 % of the
+library limit. After the first `opt_design -post_route -setup -hold` it runs up to
+`TECH(route_fix_rounds)` (4) rounds of: `opt_design -post_route -hold` if a hold view is negative,
+then `opt_design -post_route -drv`, then the hold check again (`route_hold_round<n>`,
+`route_drv_round<n>` in the summary). During the hold passes of these rounds every cell is locked
+to its size (`dont_touch` on the instances, released right after), so hold is fixed with delay
+cells only. Without the lock the two passes undo each other: the slew pass makes the buffer of an
+enable net larger, the enable arrives 70 ps earlier, and hold fixing makes the same buffer small
+again. The P&R summary prints Innovus's own count of slew, load and fanout violations
+(`pnr_max_*`) as a note; the `sta` stage is the gate.
+
+**Clock source load.** `TECH(cts_source_max_cap)` limits what the source of a clock tree may
+drive: `clk_pll`, the PLL's `FOUT`, 0.027 pF, which is 75 % of the library limit of 0.036 pF.
+Left at `auto`, the clock tree step builds to the limit itself from its estimate before routing:
+on `pc_top` it ran 184 µm of bare wire from `FOUT` to the clock mux, 0.037 pF once routed.
 
 **Connectivity.** Every cell in this library has `VPP` on the `NW` layer and `VBB` on `PW`.
 The flow ties them to `VDD`/`VSS`, and `check_connectivity` then reports each well shape as
@@ -138,17 +153,21 @@ Calibre checks them.
 
 **Antenna.** An Innovus antenna violation is a warning. The Calibre antenna deck decides.
 
-**Unconstrained endpoints.** The reviewed list of `pc0_core` holds the SRAM pins tied to
-constants (`BWEB`, `RTSEL`, `WTSEL`, `SLP`, `DSLP`, `SD`) and the reset synchronizer's `CDN`
-pins and tied `D` behind the `rst_n` false path. That of `pc_top` holds the SRAM's `RTSEL`,
-`WTSEL`, `SLP`, `DSLP`, `SD` and the status outputs `pll_lock` and `heartbeat`. That of
-`genasm_top` holds `pll_lock` and `heartbeat` only. An entry that matches nothing produces a
-warning in the summary, not a FAIL.
-
-**Known gaps (2026-12-13, M1.md H1-4).** The `sta` gate for unconstrained endpoints misses every pin
-whose name is so long that Tempus prints it on a line of its own: for `genasm_top` it counts 2 of
-683. All of them were checked by hand and are harmless. And no stage gates on `max_transition`:
-read that section of `sta/<design>/reports/all_violators.rpt` after every run.
+**Unconstrained endpoints.** `sta` reads every record of `check_timing` (Tempus spreads a record
+over up to three lines), and fails if the records it read do not add up to the count in the
+report's own summary. A pin not on the reviewed list is written to
+`reports/unconstrained_unexpected.rpt` with its views, and the path into it to
+`reports/unconstrained_unexpected_paths.rpt`. The lists name instances, not pin kinds, so that a
+new flop cleared straight from a pad is not covered by an old entry. They hold, for `pc_top`
+(63 pins) and `genasm_top` (683 pins): the status outputs `pll_lock` and `heartbeat`; the SRAM
+pins tied to constants; the `CDN` pins of the flops that `rst_n` clears directly, behind its
+false path (the reset synchronizers and the SPI-clock side of `spi_slave`); the `D` pins of the
+first synchronizer stages (D-011); and, for `genasm_top`, `CLKR` and `CLKW` of the 8 TS6 macros
+in the hold views. The library checks these two clocks against each other with a recovery check
+only (`check_twrcc`, `check_trwcc`: a read and a write in the same cycle), so there is nothing to
+check on the hold side. The check cannot see addresses: what keeps a read and a write of one word
+apart is the RTL (spec 8.2, `sram_2p_128x64.sv`). The list of `pc0_core` is unchanged. An entry
+that matches nothing produces a warning in the summary, not a FAIL.
 
 ## 5. From TSMC's reference (keep) and ours (change)
 
