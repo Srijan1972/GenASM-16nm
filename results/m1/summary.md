@@ -4,6 +4,9 @@
 ([docs/milestones/M1.md](../../docs/milestones/M1.md)) filled in from a trial run in a working
 clone, to show where the chip stands and what the final run has to replace. The sign-off run comes
 from a fresh clone at the final commit; until then there is no `genasm_top.gds.md5` and no tag `m1`.
+The routed netlist has changed since this run: PR #30 (2026-12-14) repairs the slews and limits the
+load on the PLL output. Its results are in M1.md section 1 (setup +65 ps, hold +7 ps); the
+implementation, timing and power numbers below are still those of the run in the next table.
 
 ## The run these numbers come from
 
@@ -18,15 +21,15 @@ from a fresh clone at the final commit; until then there is no `genasm_top.gds.m
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, all users | passes for sg9109 in bash and for lx2349 in bash and tcsh; ak13118 is open | All |
+| 1 | `make check-env`, all users | passes for sg9109 and lx2349 in bash and tcsh; ak13118 is open | All |
 | 2 | `make model-test` | PASS | Lixuan |
-| 3 | Spec v1.1 frozen; D-012, D-013, D-014 accepted | open: D-014 is proposed, §7.4 written | All |
+| 3 | Spec v1.1 frozen; D-012, D-013, D-014 accepted | done on 2026-12-14 | All |
 | 4 | `regress SUITE=unit` | PASS, 12 of 12 | Lixuan |
 | 5 | `regress SUITE=chip` | PASS, 11 of 11 | Lixuan |
 | 6 | `syn` | PASS: 0 unresolved, 0 latches, +286 ps worst setup slack over 3 setup views | Haseeb |
 | 7 | `pnr` | PASS: 0 Innovus DRC violations, 0 real connectivity problems, setup and hold met in all 7 P&R views | Haseeb |
 | 8 | `lec` | PASS: rtl2syn 10,207 equivalent points (82 module pairs), syn2route 10,207; 0 non-equivalent, aborted or uncompared | Lixuan |
-| 9 | `rc sta` | PASS in all 8 views (table below). Open: slews over the library limit, and a gate that misses most unconstrained endpoints (M1.md H1-4) | Haseeb |
+| 9 | `rc sta` | PASS in all 8 views (table below). This run had 812 pins over the library's slew limit and a gate that missed most unconstrained endpoints; both are closed by PR #30 (M1.md H1-4) | Haseeb |
 | 10 | `fill drc` | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 11 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
 | 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation. To be rerun if the routed netlist changes | Lixuan |
@@ -117,8 +120,8 @@ results and LVS is CORRECT. `make gls` and `make power` were not run for it.
 
 ## Open before the `m1` tag
 
-1. D-014 accepted at the sync, then the v1.1 freeze (E1-2).
-2. Slews and the unconstrained-endpoint gate: Haseeb's decision (M1.md H1-4).
+1. Done on 2026-12-14: D-014 and the v1.1 freeze (E1-2).
+2. Done on 2026-12-14: the slews and the unconstrained-endpoint gate (PR #30, M1.md H1-4).
 3. `make power` with the L1-7 activity in Haseeb's clone (H1-3); `make gls` again if the slew fix
    changes the routed netlist.
 4. The fresh-clone run at the final commit. Its numbers replace the ones above.
