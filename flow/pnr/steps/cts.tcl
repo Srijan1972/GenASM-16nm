@@ -27,6 +27,17 @@ proc pnr_step_cts {} {
     set_db cts_target_max_transition_time $TECH(cts_max_trans)
 
     create_clock_tree_spec
+    foreach {tree cap} $TECH(cts_source_max_cap) {
+        set ct [get_db clock_trees $tree]
+        if {![llength $ct]} {
+            gf_warn "TECH(cts_source_max_cap) names clock tree $tree, which this design does not have"
+            continue
+        }
+        if {[catch {set_db $ct .cts_clock_tree_source_max_capacitance $cap} err]} {
+            gf_die "cannot set the load limit at the source of clock tree $tree: [lindex [split $err "\n"] 0]"
+        }
+        gf_note cts_source_max_cap_$tree "the source of clock tree $tree may drive at most $cap pF"
+    }
     if {[llength [info commands clock_opt_design]]} {
         gf_note cts_command "clock_opt_design (clock tree and post-CTS setup optimization)"
         clock_opt_design

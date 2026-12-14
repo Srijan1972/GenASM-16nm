@@ -56,6 +56,7 @@ proc pnr_step_finish {} {
     gf_timing_gates pnr $setup_views $hold_views
 
     gf_soft {report_constraint -all_violators > reports/finish/all_violators.rpt}
+    gf_drv_gates pnr reports/finish/all_violators.rpt [concat $setup_views $hold_views] 0
     gf_soft {report_area > reports/finish/area.rpt}
     gf_soft {report_power > reports/finish/power.rpt}
     gf_soft {report_summary -out_dir reports/finish/summary}

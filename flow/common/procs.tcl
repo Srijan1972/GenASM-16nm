@@ -324,6 +324,123 @@ proc gf_timing_gates {prefix setup_views hold_views} {
     }
 }
 
+proc gf_report_records {lines views {restvar ""}} {
+    set recs {}
+    set cur {}
+    foreach line $lines {
+        set t [string trim $line]
+        if {$t eq ""} {
+            continue
+        }
+        if {[regexp {^-+$} $t]} {
+            set cur {}
+            continue
+        }
+        foreach tok [regexp -all -inline {\S+} $t] {
+            lappend cur $tok
+            if {[lsearch -exact $views $tok] >= 0} {
+                lappend recs $cur
+                set cur {}
+            }
+        }
+    }
+    if {$restvar ne ""} {
+        upvar 1 $restvar rest
+        set rest $cur
+    }
+    return $recs
+}
+
+proc gf_unconstrained_endpoints {text views} {
+    set message "Unconstrained signal arriving at end point"
+    set summary 0
+    regexp {uncons_endpoint\s+Unconstrained signal arriving at end point\s+(\d+)} $text -> summary
+    set records 0
+    set pins [dict create]
+    set idx [string first "TIMING CHECK DETAIL" $text]
+    if {$idx >= 0} {
+        foreach rec [gf_report_records [split [string range $text $idx end] "\n"] $views] {
+            if {[llength $rec] != 8 || [join [lrange $rec 1 6] " "] ne $message} {
+                continue
+            }
+            incr records
+            dict lappend pins [lindex $rec 0] [lindex $rec end]
+        }
+    }
+    return [list $summary $records $pins]
+}
+
+proc gf_drv_violations {text views type} {
+    set lines {}
+    set found 0
+    set in 0
+    foreach line [split $text "\n"] {
+        if {[regexp {^\s*Check type\s*:\s*(\S+)} $line -> name]} {
+            set in [expr {$name eq $type}]
+            if {$in} {
+                set found 1
+            }
+            continue
+        }
+        if {$in} {
+            lappend lines $line
+        }
+    }
+    if {!$found} {
+        return [list unknown "no section for $type" "" ""]
+    }
+    set count 0
+    set skipped 0
+    set worst ""
+    set where ""
+    foreach rec [gf_report_records $lines $views rest] {
+        lassign $rec pin required actual slack view
+        if {[llength $rec] != 5 || ![string is double -strict $required] || ![string is double -strict $actual] || ![string is double -strict $slack]} {
+            incr skipped
+            continue
+        }
+        incr count
+        if {$worst eq "" || $slack < $worst} {
+            set worst $slack
+            set where "$pin, $actual against $required in $view"
+        }
+    }
+    if {$count == 0 && ![regexp -nocase {No (Violations|violating|paths)} [join $lines "\n"]]} {
+        return [list unknown "the $type section has neither violations nor a no-violations line" "" ""]
+    }
+    if {$skipped > 0 || ($count > 0 && [llength $rest] > 0)} {
+        return [list unknown "$count rows read in the $type section, $skipped rows and [llength $rest] trailing words not understood" "" ""]
+    }
+    return [list $count "" $worst $where]
+}
+
+proc gf_drv_gates {prefix file views gate} {
+    set text ""
+    if {[file readable $file]} {
+        set fh [open $file r]
+        set text [read $fh]
+        close $fh
+    }
+    foreach type {max_transition max_capacitance max_fanout} {
+        lassign [gf_drv_violations $text $views $type] count why worst where
+        if {$count eq "unknown"} {
+            set ok 0
+            set detail "could not be read from $file ($why)"
+        } elseif {$count == 0} {
+            set ok 1
+            set detail "0 violations"
+        } else {
+            set ok 0
+            set detail "$count violations, worst slack $worst ns ($where)"
+        }
+        if {$gate} {
+            gf_gate "${prefix}_$type" $ok $detail
+        } else {
+            gf_note "${prefix}_$type" $detail
+        }
+    }
+}
+
 proc gf_macro_halo {name} {
     foreach {inst halo} $::CFG(macro_halos) {
         if {$inst eq $name} {

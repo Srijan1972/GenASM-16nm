@@ -50,28 +50,19 @@ proc sta_main {} {
     }
     gf_timing_gates sta $setup_views $hold_views
 
+    set views [concat $setup_views $hold_views]
+    gf_drv_gates sta reports/all_violators.rpt $views 1
+
     set text ""
     if {[file readable reports/check_timing.rpt]} {
         set fh [open reports/check_timing.rpt r]
         set text [read $fh]
         close $fh
     }
-    set pins {}
-    set in_detail 0
-    foreach line [split $text "\n"] {
-        if {[string match "*TIMING CHECK DETAIL*" $line]} {
-            set in_detail 1
-            continue
-        }
-        if {$in_detail && [regexp {^\s*(\S+)\s+Unconstrained signal arriving at end point} $line -> pin]} {
-            if {[lsearch -exact $pins $pin] < 0} {
-                lappend pins $pin
-            }
-        }
-    }
+    lassign [gf_unconstrained_endpoints $text $views] summary records pins
     set unexpected {}
     array set used {}
-    foreach pin $pins {
+    dict for {pin where} $pins {
         set ok 0
         foreach pat $CFG(unconstrained_ok) {
             if {[string match $pat $pin]} {
@@ -86,9 +77,15 @@ proc sta_main {} {
     }
     set fh [open reports/unconstrained_unexpected.rpt w]
     foreach pin $unexpected {
-        puts $fh $pin
+        puts $fh "$pin [dict get $pins $pin]"
     }
     close $fh
+    file delete -force reports/unconstrained_unexpected_paths.rpt
+    foreach pin [lrange $unexpected 0 19] {
+        set view [lindex [dict get $pins $pin] 0]
+        set flag [expr {[lsearch -exact $hold_views $view] >= 0 ? "-early" : "-late"}]
+        gf_soft [list report_timing $flag -unconstrained -to $pin -view $view -max_paths 1 >> reports/unconstrained_unexpected_paths.rpt]
+    }
     foreach pat $CFG(unconstrained_ok) {
         if {![info exists used($pat)]} {
             gf_warn "CFG(unconstrained_ok) pattern $pat matches no unconstrained endpoint: remove it from design_config.tcl"
@@ -96,11 +93,13 @@ proc sta_main {} {
     }
     if {$text eq ""} {
         gf_gate unconstrained_endpoints 0 "reports/check_timing.rpt is empty or missing"
-    } elseif {[string match "*uncons_endpoint*" $text] && [llength $pins] == 0} {
-        gf_gate unconstrained_endpoints 0 "check_timing reports unconstrained endpoints but none could be read from reports/check_timing.rpt"
+    } elseif {![string match "*TIMING CHECK SUMMARY*" $text]} {
+        gf_gate unconstrained_endpoints 0 "reports/check_timing.rpt has no summary table"
+    } elseif {$records != $summary} {
+        gf_gate unconstrained_endpoints 0 "check_timing counts $summary unconstrained endpoints, $records could be read from reports/check_timing.rpt"
     } else {
         gf_gate unconstrained_endpoints [expr {[llength $unexpected] == 0}] \
-            "[llength $unexpected] unexpected of [llength $pins] unconstrained endpoint pins; the rest are listed in CFG(unconstrained_ok) (reports/unconstrained_unexpected.rpt)"
+            "[llength $unexpected] unexpected of [dict size $pins] unconstrained endpoint pins ($records in all views); the rest are listed in CFG(unconstrained_ok) (reports/unconstrained_unexpected.rpt)"
     }
 
     foreach mode $CFG(modes) {

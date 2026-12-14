@@ -165,6 +165,16 @@ switch -- "$MS/$DESIGN" {
             u_pc_core/u_sram/u_mem/SD
             pll_lock
             heartbeat
+            u_clk_rst_gen/u_rst_core_sync/rst_sync_q?_reg/CDN
+            u_clk_rst_gen/u_rst_core_sync/rst_sync_q1_reg/D
+            {u_pc_core/u_spi/hold_addr_reg\[*\]/CDN}
+            {u_pc_core/u_spi/hold_data_reg\[*\]/CDN}
+            {u_pc_core/u_spi/hold_op_reg\[*\]/CDN}
+            u_pc_core/u_spi/u_req_sync/src_tgl_reg/CDN
+            {u_pc_core/u_spi/u_ack_sync/data_sync_q?_reg\[*\]/CDN}
+            {u_pc_core/u_spi/u_ack_sync/data_sync_q1_reg\[*\]/D}
+            {u_pc_core/u_spi/u_req_sync/u_sync/data_sync_q1_reg\[*\]/D}
+            {u_pc_core/u_status_sync/data_sync_q1_reg\[*\]/D}
         }
         set CFG(ap_ties) {
             {VDD 10 368.28 146.476 368.28 207.476}
@@ -402,6 +412,28 @@ switch -- "$MS/$DESIGN" {
         set CFG(unconstrained_ok) {
             pll_lock
             heartbeat
+            u_clk_rst_gen/u_rst_core_sync/rst_sync_q?_reg/CDN
+            u_clk_rst_gen/u_rst_core_sync/rst_sync_q1_reg/D
+            u_rst_stream_sync/rst_sync_q?_reg/CDN
+            u_rst_stream_sync/rst_sync_q1_reg/D
+            {u_genasm_core/u_dc_sram/u_bank?/u_mem/BWEB\[*\]}
+            {u_genasm_core/u_dc_sram/u_bank?/u_mem/KP\[*\]}
+            {u_genasm_core/u_dc_sram/u_bank?/u_mem/RCT\[*\]}
+            {u_genasm_core/u_dc_sram/u_bank?/u_mem/WCT\[*\]}
+            u_genasm_core/u_dc_sram/u_bank?/u_mem/SLP
+            u_genasm_core/u_dc_sram/u_bank?/u_mem/DSLP
+            u_genasm_core/u_dc_sram/u_bank?/u_mem/SD
+            u_genasm_core/u_dc_sram/u_bank?/u_mem/CLKR
+            u_genasm_core/u_dc_sram/u_bank?/u_mem/CLKW
+            {u_genasm_core/u_spi/hold_addr_reg\[*\]/CDN}
+            {u_genasm_core/u_spi/hold_data_reg\[*\]/CDN}
+            {u_genasm_core/u_spi/hold_op_reg\[*\]/CDN}
+            u_genasm_core/u_spi/u_req_sync/src_tgl_reg/CDN
+            {u_genasm_core/u_spi/u_ack_sync/data_sync_q?_reg\[*\]/CDN}
+            {u_genasm_core/u_spi/u_ack_sync/data_sync_q1_reg\[*\]/D}
+            {u_genasm_core/u_spi/u_req_sync/u_sync/data_sync_q1_reg\[*\]/D}
+            {u_genasm_core/u_status_sync/data_sync_q1_reg\[*\]/D}
+            {u_genasm_core/u_stream_?x/u_fifo/u_?ptr_sync/data_sync_q1_reg\[*\]/D}
         }
         set CFG(ap_ties) {
             {VDD 10 154.28 1369.476 154.28 1430.476}

@@ -68,6 +68,7 @@ set TECH(cts_leaf_rule)     LeafNDR
 set TECH(cts_leaf_layers)   {M4 M7}
 set TECH(cts_target_skew)   0.03
 set TECH(cts_max_trans)     0.08
+set TECH(cts_source_max_cap) {clk_pll 0.027}
 
 set TECH(hold_cells) {
     BUFFD1BWP20P90 BUFFD2BWP20P90 BUFFD1BWP20P90LVT BUFFD2BWP20P90LVT
@@ -76,6 +77,8 @@ set TECH(hold_cells) {
 }
 
 set TECH(hold_margin) 0.010
+set TECH(drv_margin) 0.22
+set TECH(route_fix_rounds) 4
 
 set TECH(antenna_cells) {ANTENNABWP16P90*}
 
