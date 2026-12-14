@@ -5,7 +5,7 @@
 clone, to show where the chip stands and what the final run has to replace. The sign-off run comes
 from a fresh clone at the final commit; until then there is no `genasm_top.gds.md5` and no tag `m1`.
 The routed netlist has changed since this run: PR #30 (2026-12-14) repairs the slews and limits the
-load on the PLL output. Its results are in M1.md section 1 (setup +65 ps, hold +7 ps); the
+load on the PLL output. Its results are in M1.md section 1 (setup +44 ps, hold +7 ps); the
 implementation, timing and power numbers below are still those of the run in the next table.
 
 ## The run these numbers come from
@@ -21,7 +21,7 @@ implementation, timing and power numbers below are still those of the run in the
 
 | # | Item | Result in this run | Owner |
 |---|---|---|---|
-| 1 | `make check-env`, all users | passes for sg9109 and lx2349 in bash and tcsh; ak13118 is open | All |
+| 1 | `make check-env`, all users | passes for all three in bash and tcsh (ak13118 on 2026-12-14) | All |
 | 2 | `make model-test` | PASS | Lixuan |
 | 3 | Spec v1.1 frozen; D-012, D-013, D-014 accepted | done on 2026-12-14 | All |
 | 4 | `regress SUITE=unit` | PASS, 12 of 12 | Lixuan |
@@ -33,7 +33,7 @@ implementation, timing and power numbers below are still those of the run in the
 | 10 | `fill drc` | PASS: 0 results in 2299 DRC checks, 0 in 48 antenna checks, none waived | Haseeb |
 | 11 | `lvs` | PASS: CORRECT, ERC 0 results | Haseeb |
 | 12 | `gls` | PASS in Lixuan's clone: `m1_smoke`, a short `m1_dc_regress` (244 results), `m1_pll` (1 GHz, 376 results) and `m1_reset` (24 resets) at `setup_ssm40` and `hold_ff125`; 0 timing violations in operation; 8 runs in 1 h 23 min, on the routed netlist of PR #30 with the tests of `f31b080` | Lixuan |
-| 13 | `power` | open in Haseeb's clone. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone at `9da33cf` (below) | Haseeb, Lixuan |
+| 13 | `power` | open: the final run makes the number of record. With the activity of `make gls ACTIVITY=1`: 34.9 mW in Lixuan's clone at `9da33cf` (below) | Haseeb, Lixuan |
 | 14 | This file; layout path and md5 | draft; no md5 | All |
 
 ## Implementation
@@ -122,8 +122,9 @@ results and LVS is CORRECT. `make gls` and `make power` were not run for it.
 
 1. Done on 2026-12-14: D-014 and the v1.1 freeze (E1-2).
 2. Done on 2026-12-14: the slews and the unconstrained-endpoint gate (PR #30, M1.md H1-4).
-3. `make power` with the L1-7 activity in Haseeb's clone (H1-3). `make lec` and `make gls` were
-   rerun on the routed netlist of the slew fix (`9da33cf`) and pass.
+3. Done on 2026-12-14: `make lec` and `make gls` again on the routed netlist of PR #30 (`9da33cf`); both
+   pass (M1.md L1-6, L1-7). Open: `make power` for the number of record, with the activity of the
+   final run's own `make gls`.
 4. The fresh-clone run at the final commit. Its numbers replace the ones above.
 
 ## Lessons for M2
@@ -140,12 +141,32 @@ Srijan:
 - The registers without a reset (D-012) work at gate level: no X reached a result in `m1_smoke`
   or `m1_pll`, in bypass or PLL mode.
 
-Haseeb (from the notes on PR #26, to be completed):
+Haseeb:
 - The pads and their bumps set the die, not the logic: M1 already has a die of M2's size.
 - An SRAM gets `VDD` only where an M9 stripe crosses its pins, so macro x positions follow the
   stripes. The M0 study had no power grid and ignored this; its arrangements cannot be used in M2
-  as generated (D-014).
-- Hold in bypass mode has 5 ps. After any RTL change, look there first.
+  as generated (D-014). The cells in the channel between two facing macros need stripes of their
+  own as well: a channel narrower than the 14.4 µm stripe pitch can end up with none (M1.md H1-1).
+- Hold in bypass mode has 7 ps. After any RTL change, look there first.
+- Gate on every limit we sign off on. Three things passed every gate until someone read a report:
+  812 pins over the slew limit, an endpoint check that read 2 of 683 pins, and the PLL output of
+  `pc_top` at its load limit since M0. All three are gates now (`docs/flow_notes.md` section 4).
+- Innovus and Tempus do not read the same slew: up to 19 % apart on a PE enable with 68 loads
+  (NLDM in P&R, CCS and the Quantus SPEF in `sta`). The route step repairs to 78 % of the limit
+  to cover it. For M2, time P&R with the CCS libraries and measure the gap again; the margin
+  costs area and hold work.
+- Hold fixing and slew repair undo each other on an enable with many loads: one makes the buffer
+  small, the other large. The flow now locks cell sizes during the late hold passes. Duplicating
+  such flops in the RTL (Srijan's second point) removes the cause.
+- A tool builds to a limit from its estimate before routing, so a limit met exactly is a
+  violation after routing. Give each one a margin from a measured number.
+- A run restarted with `FROM=` is not the run from `syn` in one go: my restarted `genasm_top` had
+  another clock tree and +65 ps of setup slack where the run in one go has +44 ps, and I first
+  put the difference down to a flow change that had nothing to do with it. Use `FROM=` to work on
+  a step, and take every number of record, and every comparison between two flow versions, from
+  runs in one go. For M2, find out what a restored database loses and make the restart equal.
+- When the flow reads a tool's report, check its count against the report's own summary. That
+  check would have caught the endpoint gate on the first `pc_top` run.
 
 Lixuan:
 - A test's `prep.sh` is part of the test: every runner has to call it. `make gls` did not, because
