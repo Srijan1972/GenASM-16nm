@@ -24,13 +24,13 @@ pads of the library cannot run at the core clock.
 GenASM-DC is Bitap with GenASM's changes~\cite{senolcali2020genasm,wu1992agrep}. The pattern of
 length~$m \le 64$ becomes four 64-bit masks $\mathit{PM}[c]$, one per base, with a 0 where the pattern
 has that base. The text is processed from its last base to its first. For text base~$i$, with
-$\mathit{oldR}[d]$ the value of $R[d]$ after base $i+1$, each error level~$d$ computes
+$\mathit{oldR}[d]$ the value of $R[d]$ after base $i+1$, error level~0 and each level~$d > 0$ compute
 \begin{align*}
 R[0] &= (\mathit{oldR}[0] \ll 1) \mid \mathit{PM}[t_i],\\
 R[d] &= \underbrace{\mathit{oldR}[d-1]}_{\text{deletion}} \;\&\;
         \underbrace{(\mathit{oldR}[d-1] \ll 1)}_{\text{substitution}} \;\&\;
         \underbrace{(R[d-1] \ll 1)}_{\text{insertion}} \;\&\;
-        \underbrace{((\mathit{oldR}[d] \ll 1) \mid \mathit{PM}[t_i])}_{\text{match}}, \quad d > 0.
+        \underbrace{((\mathit{oldR}[d] \ll 1) \mid \mathit{PM}[t_i])}_{\text{match}}.
 \end{align*}
 After the last base, the smallest~$d$ whose $R[d]$ has a 0 at bit $m-1$ is the edit distance. Each
 task chooses one of two start values for~$R[d]$. FILTER mode starts at all ones shifted left by~$d$,

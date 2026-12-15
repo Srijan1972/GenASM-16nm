@@ -10,17 +10,23 @@ Every chip number comes from one run of the flow, from a fresh clone of the comm
 without restarts: synthesis, place and route, extraction, STA at eight views, fill, DRC, antenna,
 LVS, gate-level simulation with SDF, and Voltus with the gate-level activity
 (\code{results/m1/summary.md}). A script reads that run's reports into the tables of this section
-(\code{make results}, \code{results/m3/}). Throughput comes from a cycle model of the chip, checked
-against RTL simulation (Section~\ref{sec:throughput}).
+(\code{make results}, \code{results/m3/}). Throughput and the power of each workload come from a
+test that sends each workload to the chip back to back and checks every result against the model.
+It ran in RTL simulation and at gate level with SDF on a netlist routed by the same flow, and both
+give the same timing. A cycle model of the chip explains the rates (Section~\ref{sec:throughput}).
 
 All measurements use the three workloads of Table~\ref{tab:workloads}. They are built from seeded
-random read and reference pairs at error rates of 0, 2, 5, 10 and 15\,\%, with the 64-base pattern
-limit of the chip. \code{S70} is the filter as a host would use it, sending only the text bases that
-can change the result. \code{L80} is one 64-base window of a long read with 10 to 15\,\% errors.
-\code{T16K} is the longest text the chip accepts, sent whole.
+random read and reference pairs at error rates of 0, 2, 5, 10 and 15\,\%. Every pattern has exactly
+64 bases, the chip's limit, and every text exactly $n$. \code{S70} is the filter as a host would use
+it, sending only the text bases that can change the result. \code{L80} is one 64-base window of a
+long read with 10 to 15\,\% errors. \code{T16K} is the longest text the chip accepts, sent whole.
+The threshold $k$ is fixed per workload, so at the higher error rates some pairs are rejected, as in
+a real filter. The chip runs 500 tasks of \code{S70} and of \code{L80} and 10 of \code{T16K}; Edlib
+runs 10{,}000, 10{,}000 and 100, of which the chip's are the first (\code{workloads.csv},
+\code{edlib.csv}).
 
 \begin{table}[h]
-  \caption{Workloads (D-015). FILTER mode; $m$, $n$ nominal.}
+  \caption{Workloads (D-015), in FILTER mode.}
   \label{tab:workloads}
   \small
   \begin{tabular}{@{}lrrrl@{}}
@@ -39,7 +45,8 @@ We report two rates. The \emph{chip} rate is what the chip does through its pads
 this when it sits in the logic layer of a memory stack. Our pads cannot deliver it, and we mark
 every number that uses it. Area per mm\textsuperscript{2} uses either the accelerator (DC array,
 controller and DC-SRAM: 0.0670\mmsq{}, \code{chip\_area.csv}) or the whole core box (1.656\mmsq{}).
-Energy per task is the chip's power divided by its task rate. GenASM's 28\,nm numbers are scaled to
+Energy per task is the chip's power, with the workload's own gate-level activity, times the
+measured time divided by the number of tasks. GenASM's 28\,nm numbers are scaled to
 16\,nm with the factors of Stillmaker and Baas~\cite{stillmaker2017scaling}; we give both.
 
 \subsection{Area}
@@ -57,9 +64,13 @@ Energy per task is the chip's power divided by its task rate. GenASM's 28\,nm nu
 
 \subsection{Power and energy}
 \label{sec:power}
-% H3-2 (Haseeb) with L3-2 (Lixuan): results/m3/chip_power.csv, power_workloads.csv. The 34.87 mW of
-% record (m1_pll, 188 tasks in 162.4 us: 30.1 nJ per task on that mix); the S70 and T16K workloads;
-% energy per busy DC cycle; the PLL's library reports 0.01 mW.
+% H3-2 (Haseeb) with L3-2 (Lixuan): results/m3/chip_power.csv, power_workloads.csv; the table and
+% notes are in results/m3/summary.md "Power". The 34.87 mW of record (m1_pll, 188 tasks in 162.4 us:
+% 30.1 nJ per task on that mix, which has WINDOW tasks and texts up to 5,000 bases); S70 35.08 mW,
+% L80 35.42, T16K 35.23 (gate-level activity, Lixuan's clone at 9da33cf); energy per task 15.1, 16.0,
+% 1,510 nJ; DC energy per busy cycle 94.7, 93.7, 81.8 pJ. The power does not follow the utilization
+% (33 to 38 % busy): do not scale it by 1/utilization. 80 % is internal power; the routed netlist
+% has no clock-gating cell (Section 10). The PLL's library reports 0.01 mW.
 \pending{H3-2, L3-2: Haseeb, Lixuan}
 
 \subsection{Throughput and figures of merit}
@@ -73,22 +84,26 @@ only when the core is slow. On the 845 tasks of our random regression, sent back
 simulation, the model predicts 418\,ns per task and the simulation measured 440\,ns (+5.3\,\%). With
 the core on the 25\,MHz bypass clock, where the array is the limit, it predicts 6{,}971\,ns against
 7{,}587\,ns measured (+8.8\,\%). The model leaves out the latency of the clock-domain crossings
-(\code{throughput\_check.csv}). \pending{L3-2: the same check on the three workloads.}
+(\code{throughput\_check.csv}). On the three workloads the simulation measured a result every
+430, 450 and 41{,}210\,ns in the steady state, against the model's 420, 440 and 41{,}216\,ns
+(+2.3, +2.2 and 0.0\,\%, \code{throughput.csv}): one stream cycle per task.
 
 \begin{table}[t]
-  \caption{Throughput at 1\,GHz with a 100\,MHz stream (model, \code{results/m3/throughput.csv}).
-    ``Core'' is the array fed at its own rate. Energy per task uses \pending{the 34.87\,mW of record
-    (another workload) until L3-2}.}
+  \caption{Throughput at 1\,GHz with a 100\,MHz stream (\code{results/m3/throughput.csv}). Load, DC
+    run and core rate are the model's. The chip rate is the model's and the measured one (tasks over
+    the simulated time, \code{workloads.csv}); the array's busy share is measured (\code{DC\_CYCLES}).
+    Energy per task uses each workload's gate-level power (\code{power\_workloads.csv}).}
   \label{tab:throughput}
   \small
-  \begin{tabular}{@{}lrrrrrr@{}}
+  \begin{tabular}{@{}lrrrrrrr@{}}
     \toprule
-    & Load & DC run & Chip & Core & Array & Energy \\
-    & (ns) & (ns) & (tasks/s) & (tasks/s) & busy & per task \\
+    & Load & DC run & \multicolumn{2}{c}{Chip (tasks/s)} & Core & Array & Energy \\
+    \cmidrule(lr){4-5}
+    & (ns) & (ns) & model & measured & (tasks/s) & busy & per task \\
     \midrule
-    \code{S70}  & 420    & 140    & 2.38\,M & 7.14\,M & 33\,\% & 14.6\,nJ \\
-    \code{L80}  & 440    & 150    & 2.27\,M & 6.67\,M & 34\,\% & 15.3\,nJ \\
-    \code{T16K} & 41{,}200 & 16{,}454 & 24.3\,K & 60.8\,K & 40\,\% & 1{,}437\,nJ \\
+    \code{S70}  & 420    & 140    & 2.38\,M & 2.32\,M & 7.14\,M & 33\,\% & 15.1\,nJ \\
+    \code{L80}  & 440    & 150    & 2.27\,M & 2.22\,M & 6.67\,M & 34\,\% & 16.0\,nJ \\
+    \code{T16K} & 41{,}200 & 16{,}454 & 24.3\,K & 23.3\,K & 60.8\,K & 38\,\% & 1{,}510\,nJ \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -103,10 +118,14 @@ rate, to 4.76\,M, 4.54\,M and 48.5\,K tasks per second. The stream would still b
 the array busy 67 to 80\,\% of the time. It would also need 8 more signal pads, on a die whose size
 the pads already set.
 
-\paragraph{Per area and per watt.} At the chip rate, \code{S70} gives 35.5\,M tasks per second per
-mm\textsuperscript{2} of accelerator and 1.44\,M per mm\textsuperscript{2} of core. At the core rate
-the accelerator would give 107\,M. Per watt, \code{S70} gives \pending{68\,M tasks per joule at the
-power of record; L3-2}. \pending{Edlib per core: L3-1.}
+\paragraph{Per area and per watt.} At the measured chip rate, \code{S70} gives 34.7\,M tasks per
+second per mm\textsuperscript{2} of accelerator and 1.40\,M per mm\textsuperscript{2} of core. At
+the core rate the accelerator would give 107\,M. The chip draws 35.1 to 35.4\,mW on all three
+workloads (Section~\ref{sec:power}), so energy per task follows the task rate: \code{S70} costs
+15.1\,nJ, or 66\,M tasks per joule. One Edlib process on one core of a Xeon Gold 6338N does 583\,K
+\code{S70} tasks per second at an estimated 5.8\,W, its share of the processor's TDP: about 101\,K
+tasks per joule. The chip does 4.0$\times$ the tasks of that core for about 1/650 of the energy per
+task (Section~\ref{sec:vs-edlib}).
 
 \paragraph{Cycles against GenASM's model.} GenASM gives the cycles of GenASM-DC as
 $m(m+k)k/(P w)$ without windows, with $P = 64$ PEs of $w = 64$ bits~\cite{senolcali2020genasm}. For
@@ -127,8 +146,11 @@ criterion for the aligner. Section~\ref{sec:lessons} lists what would close the 
 
 \subsection{Comparison with Edlib, and filter accuracy}
 \label{sec:vs-edlib}
-% L3-1 (Lixuan): results/m3/edlib.csv. SHW mode with k, ecs04 (Xeon Gold 6338N), 1 and N processes,
-% per workload; agreement with the C model on every FILTER pair; false-accept and false-reject rates.
+% L3-1 (Lixuan): results/m3/edlib.csv; notes in results/m3/summary.md "Edlib". SHW mode with k, on
+% ecs05 (same Xeon Gold 6338N as ecs04: say so), 1, 12 and 32 processes, per workload; agreement with
+% the C model on all 20,573 FILTER pairs; 0 false accepts and rejects. Chip over 1 process: 4.0x (S70),
+% 4.1x (L80), 0.50x (T16K: explain); 32 processes are 7.8x the chip on S70. Section 9.5 already gives
+% the per-joule comparison (about 650x, Edlib at a TDP share of 5.78 W): do not repeat it, refer to it.
 % Per-core power and area as GenASM did (it took 10.4 W and 32.2 mm2 per Xeon Gold 6126 core); say
 % these are estimates.
 \pending{L3-1: Lixuan}
