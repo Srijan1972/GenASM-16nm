@@ -23,7 +23,7 @@ STAGE := bash $(ROOT)/env/run_stage.sh
 SIGNOFF_STAGES := syn pnr lec rc sta fill drc lvs
 
 .PHONY: help check-env model model-test sim regress syn pnr lec rc sta power fill drc lvs gls \
-        fpstudy signoff results clean-runs
+        fpstudy signoff results fmax clean-runs
 
 help:
 	@echo "GenASM-N16 make targets (MS=$(MS) DESIGN=$(DESIGN); for the M1 chip: MS=m1 DESIGN=genasm_top)"
@@ -40,6 +40,7 @@ help:
 	@echo "  fpstudy              macro floorplan study on fp_study_top (FP_ARR=a|a_ring|b|c|c_ring, default all)"
 	@echo "  signoff              $(SIGNOFF_STAGES), in order, stopping at the first failure"
 	@echo "  results              collect reports into results/$(MS)/"
+	@echo "  fmax                 highest closed core clock: Tempus per period (SRC_RUNS, FMAX_PERIODS, RESULTS_DIR)"
 	@echo "  clean-runs           delete runs/$(MS)/"
 	@echo ""
 	@echo "Task lists and owners: docs/milestones/ (M1.md is the current milestone)"
@@ -89,6 +90,8 @@ signoff:
 
 results:
 	@$(STAGE) results eval/collect.sh                "E-4 (All)"
+fmax:
+	@$(STAGE) fmax    flow/sta/run_fmax.sh           "H3-1 (Haseeb)"
 
 clean-runs:
 	rm -rf $(ROOT)/runs/$(MS)
