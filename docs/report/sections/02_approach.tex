@@ -1,0 +1,46 @@
+% Section 2, Approach and contributions (Srijan, S3-4).
+\section{Approach and Contributions}
+\label{sec:approach}
+
+We rebuilt GenASM from its paper~\cite{senolcali2020genasm}, wrote all of the accelerator RTL
+ourselves, and took each version of the chip through synthesis, place and route, and sign-off in
+the TSMC N16 ADFP teaching PDK. The open-source GenASM C code is our golden model. We instrumented a
+copy of it to dump every bitvector the algorithm computes, so every block could be compared with the
+software value by value, not only on its final result.
+
+We built the chip in milestones, and each one had to end in a layout that could be taped out:
+\begin{itemize}
+\item \textbf{M0}, a pipe-cleaner chip (SPI slave, registers, one SRAM macro, the PLL and a pad
+  ring). Its purpose was to prove the flow and the riskiest parts of the PDK before any GenASM RTL
+  existed. It was signed off on 2026-12-10.
+\item \textbf{M1}, the pre-alignment filter: the 64-PE GenASM-DC array, its controller and SRAM,
+  and streaming I/O. It returns an edit distance. It was signed off on 2026-12-14.
+\item \textbf{M2}, the full aligner: the traceback memories and engine that turn the stored
+  bitvectors into an alignment (CIGAR string). It was not started (Section~\ref{sec:milestones}).
+\item \textbf{M3}, the evaluation. It runs on the M1 chip, which is the chip we submit.
+\end{itemize}
+
+An ASIC suits this workload for the reasons the proposal gave. The computation is shifts, ANDs and
+ORs on 64-bit words with no need for programmability. The target setting, one accelerator per
+vault in the logic layer of 3D-stacked memory, allows a few square millimetres and 312\,mW, which a
+CPU core exceeds by two orders of magnitude~\cite{senolcali2020genasm}.
+
+What we contribute, as built:
+\begin{enumerate}
+\item \textbf{RTL of GenASM-DC.} A 64-PE linear systolic array of 64-bit PEs with its controller,
+  DC-SRAM and chip I/O, written from the paper. It reproduces the GenASM software's results bit for
+  bit for patterns of up to 64 bases. To our knowledge no other RTL of GenASM-DC is public.
+\item \textbf{A verification flow driven by the model.} The instrumented model dumps every bitvector
+  in a documented format, and unit and chip testbenches compare against those dumps. An independent
+  dynamic-programming oracle and Edlib~\cite{sosic2017edlib} check the model itself
+  (Section~\ref{sec:verification}).
+\item \textbf{Post-layout numbers in 16\,nm.} Area per block, timing at every corner, and power with
+  gate-level activity, for a chip that is DRC-, antenna- and LVS-clean and meets setup and hold at
+  1\,GHz. With them we can say what a fixed set of SRAM macros, slow general-purpose pads and an
+  8-bit stream do to the paper's figures (Section~\ref{sec:evaluation}).
+\item \textbf{A scripted flow.} \code{make signoff} takes the RTL to a filled, checked layout from a
+  fresh clone, in one run of about 2.5 hours, with a gate on every check we sign off on.
+\end{enumerate}
+The proposal also listed a comparison with Darwin's GACT aligner~\cite{turakhia2018darwin} run in
+our flow, and the Scrooge memory extension~\cite{lindegger2023scrooge}. Both depend on the traceback,
+so neither was done (Section~\ref{sec:not-compared}).

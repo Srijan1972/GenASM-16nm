@@ -1,0 +1,35 @@
+% Section 10, Lessons and future work. Drafted by Srijan from results/m0/summary.md and
+% results/m1/summary.md ("Lessons"); Lixuan and Haseeb check and add their own points (E3-2).
+\section{Lessons and Future Work}
+\label{sec:lessons}
+
+\paragraph{Design.} The critical path of the chip is not in the PEs or the SRAM. It runs through a
+combinational handshake between the stream parser and the controller, whose ready signal depends
+on the kind of token and enables 512 mask flip-flops. A register stage on that interface would give
+back most of the margin. A control bit that enables a whole PE drives so many loads that place and
+route repairs it first; duplicating such registers in the RTL removes the problem at its source.
+Synthesis showed +286\,ps of slack, routing left +44\,ps, so RTL has to be judged on a placed netlist.
+
+\paragraph{Physical design.} The pads and their bumps set the die, not the logic: 31 signal pads
+already need the die the aligner would have used, and cells and macros fill 12\,\% of the core. An SRAM
+macro receives its supply only where a top-level power stripe crosses its pins, so the macro
+positions must follow the stripes. Our floorplan study had no power grid and missed this, and the
+aligner's floorplan would have to move its stripes or widen the die (D-014). Most of all: gate on
+every limit you sign off on, and check a report's count against the report's own summary. Three
+problems passed every gate until someone read the reports.
+
+\paragraph{Verification.} Dumping every intermediate bitvector of the model made each block testable on
+its own, and the chip-level tests reuse the same vectors. No functional RTL bug was
+found in M1, and 31 injected faults were all caught. Gate-level runs must be sized by simulated
+time: one reset test took up to 20 minutes per corner because it spends milliseconds in the 25\,MHz
+bypass mode.
+
+\paragraph{Future work.} \emph{The aligner (M2):} 192 traceback macros next to their PEs, a
+traceback engine that closes 1\,GHz, and its write power, which the plan estimated could exceed the
+312\,mW budget for long reads unless idle PEs gate their SRAMs. \emph{The cycle gap:} our array holds
+one task at a time and uses $k+1$ of its 64 PEs (Section~\ref{sec:throughput}). Letting tasks follow
+each other through the array, one token behind the last, would bring a task close to $n$ cycles.
+GenASM's model also needs the idle PEs to work on other tasks or text segments. \emph{Bandwidth:}
+in the setting GenASM targets the accelerator reads its tasks from the memory stack, not through
+pads. A wider stream helps only until the array becomes the limit, which a 16-bit stream does not
+reach (Section~\ref{sec:throughput}).

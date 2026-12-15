@@ -1,0 +1,108 @@
+% Section 5, Architecture (Srijan, S3-4). Sources: docs/spec/spec.md (v1.1) sections 1-4, 6, 8;
+% docs/spec/dump_format.md 3.1 and 3.4; D-012, D-013; results/m3/chip_area.csv (figure).
+\section{System-on-Chip Architecture}
+\label{sec:architecture}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/block_diagram}
+  \caption{The chip \code{genasm\_top}. The die is 1685.5\,$\times$\,1684.2\um{}. Areas are cell areas
+    after routing (\code{results/m3/chip\_area.csv}). Tasks arrive on the 8-bit input stream (bottom)
+    and results leave on the output stream (top). Grey blocks are TSMC macros; everything else is our
+    RTL.}
+  \label{fig:block}
+\end{figure}
+
+Figure~\ref{fig:block} shows the chip. A host sends \emph{tasks} on an 8-bit input stream. Each task
+is a pattern (the read), a text (the reference region) and an error threshold~$k$. The chip returns
+one 4-byte result per task on an 8-bit output stream: the edit distance, or ``no match within~$k$''.
+Configuration, status and counters are read over SPI. The core runs at 1\,GHz from the PLL. The
+streams and SPI run on their own clocks at up to 100\,MHz and 25\,MHz, because the general-purpose
+pads of the library cannot run at the core clock.
+
+\subsection{The computation}
+GenASM-DC is Bitap with GenASM's changes~\cite{senolcali2020genasm,wu1992agrep}. The pattern of
+length~$m \le 64$ becomes four 64-bit masks $\mathit{PM}[c]$, one per base, with a 0 where the pattern
+has that base. The text is processed from its last base to its first. For text base~$i$, with
+$\mathit{oldR}[d]$ the value of $R[d]$ after base $i+1$, each error level~$d$ computes
+\begin{align*}
+R[0] &= (\mathit{oldR}[0] \ll 1) \mid \mathit{PM}[t_i],\\
+R[d] &= \underbrace{\mathit{oldR}[d-1]}_{\text{deletion}} \;\&\;
+        \underbrace{(\mathit{oldR}[d-1] \ll 1)}_{\text{substitution}} \;\&\;
+        \underbrace{(R[d-1] \ll 1)}_{\text{insertion}} \;\&\;
+        \underbrace{((\mathit{oldR}[d] \ll 1) \mid \mathit{PM}[t_i])}_{\text{match}}, \quad d > 0.
+\end{align*}
+After the last base, the smallest~$d$ whose $R[d]$ has a 0 at bit $m-1$ is the edit distance. Each
+task chooses one of two start values for~$R[d]$. FILTER mode starts at all ones shifted left by~$d$,
+as GenASM's filter does, and finds the best match of the whole pattern against a prefix of the text.
+WINDOW mode starts at all ones, which is the aligner's first window and the mode M2 would have used.
+
+Two facts kept the datapath small (D-012). First, after any base $R[d]$ is 0 in bits $0 \ldots d-1$,
+so $R[m]$ always matches. Only levels $0 \ldots \min(k, m-1)$, at most 64, can decide the result, and
+when none of them matches and $k \ge m$ the answer is~$m$. A 64-PE array therefore never has to wrap
+around, and no intermediate bitvector goes to SRAM. Second, only text bases $0 \ldots
+m-1+\min(k,m-1)$, at most 127, can change the result. A host may send just those bases.
+
+\subsection{Datapath}
+\paragraph{DC array.} 64 identical PEs form a linear systolic array, and PE~$d$ computes level~$d$.
+A \emph{token}, one text base with its mask, enters PE~0 each cycle and moves one PE per cycle. Each
+PE holds two registers, $R[d]$ of the current base and $R[d]$ of the previous one ($\mathit{oldR}$), and
+its neighbour reads both. Every PE input comes from a register, and the PE logic is the shift, AND
+and OR of the equation above. PEs above $\min(k, m-1)$ hold their registers to save power. The test for
+a match travels with the token, so the lowest matching level wins. The library has no flip-flops
+with asynchronous set, and $R$ starts at all ones. The registers of $R$ therefore have no reset: the
+first token of each task loads the start value.
+
+\paragraph{Controller and DC-SRAM.} The PEs need the text from its last base, so a task's whole text
+is stored before it runs. \code{dc\_ctrl} has two task slots. Its \emph{loader} takes the tokens of
+one task from the input stream, builds the four pattern masks in registers and writes the text, 32
+bases per 64-bit word, into one half of the DC-SRAM. Meanwhile its \emph{runner} reads the other
+slot's text backwards and sends it through the array. The DC-SRAM is eight TS6 128$\times$64
+two-port macros, 8\,KB, four per slot: 16{,}384 bases each. A slot is loaded only while the other one
+runs, so a read and a write never meet in one macro. Every macro input comes from a register, and
+every macro output goes straight into one.
+
+\paragraph{Task and result format.} A task is an 8-byte header (a sync byte, a tag, the mode, $k$,
+and 16-bit $m$ and~$n$) followed by the pattern and the text at four bases per byte. A result
+record is a sync byte, the tag, a status (hit, miss or reject) and the edit distance. Headers with
+bad lengths are rejected with a result of their own, so results stay one per task and in order.
+Bytes lost before a header are counted.
+
+\subsection{Clocks, resets and registers}
+The PLL makes the 1\,GHz core clock from a 25\,MHz reference. A clock mux selects the reference
+instead (bypass), for bring-up. The input and output streams each cross into the core through an
+8-entry asynchronous FIFO with Gray-coded pointers. The SPI slave hands its commands across with a
+toggle synchronizer. The core leaves reset only after the PLL locks, and the stream domain resets
+together with the core, so both sides of each FIFO reset together. The SPI registers give an ID, a
+control word (hold, counter clear) and the status. They count tasks in and out, dropped bytes,
+rejected headers and the core cycles the array is busy. They also hold the last result, the core
+cycles of the last run, and a read port into the DC-SRAM for tests.
+
+\subsection{Origin and source format of each component}
+Table~\ref{tab:origin} lists every component, where it comes from, and its source format. All the
+logic is ours. Only the PLL, the SRAM macros, the pads and the standard cells are TSMC's.
+
+\begin{table}[t]
+  \caption{Components of \code{genasm\_top}: origin and source format.}
+  \label{tab:origin}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lXll@{}}
+    \toprule
+    Component & Function & Origin & Format \\
+    \midrule
+    \code{dc\_pe}, \code{dc\_array} & 64 PEs of GenASM-DC, linear systolic array & ours & SystemVerilog \\
+    \code{dc\_ctrl} & loader, runner, pattern masks, result & ours & SystemVerilog \\
+    \code{dc\_sram} & DC-SRAM banks and their registers & ours (wrapper) & SystemVerilog \\
+    \quad TS6 128$\times$64 & 1\,KB two-port SRAM macro, 8 instances & TSMC ADFP & hard macro \\
+    \code{stream\_rx}, \code{stream\_tx} & task parser, result records, asynchronous FIFOs & ours & SystemVerilog \\
+    \code{spi\_slave}, registers & configuration, status, counters & ours & SystemVerilog \\
+    \code{clk\_rst\_gen} & clock mux, reset synchronizers & ours & SystemVerilog \\
+    \quad N16ADFP\_PLL & 25\,MHz $\to$ 1\,GHz & TSMC ADFP & hard macro \\
+    Pads and bumps & 31 signal, 5 supply pads, 98 bumps & TSMC ADFP library, our placement & cells, Tcl \\
+    Golden model & GenASM software & CMU-SAFARI, unmodified & C \\
+    Dump tools, vectors, oracle & bitvector dumps, test vectors, DP edit distance & ours & C, Python \\
+    Testbenches & unit and chip tests, scoreboards & ours & SystemVerilog \\
+    Flow & synthesis to sign-off, \code{make signoff} & ours, from TSMC's ADFP Lab flow & Tcl, shell \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

@@ -1,0 +1,19 @@
+% Section 12, Workload distribution. Each member writes their own paragraph (E3-2): what they did,
+% from the milestone files (docs/milestones/M0.md, M1.md, M3.md) and git log.
+\section{Workload Distribution}
+\label{sec:workload}
+
+\paragraph{Srijan Gupta (RTL lead).} Set up the repository, the environment and the working
+agreement, and wrote most of the specification and the decisions on SRAM macros, resets, clocking, the SPI
+protocol, the DC variant and the chip interface (D-001 to D-003, D-008, D-012, D-013). Wrote all of
+the chip RTL: the parameter package, the SRAM wrappers, the clock-domain crossing cells and
+asynchronous FIFO, the pads, clock and reset generation, the SPI slave and registers, the M0
+pipe-cleaner, and the M1 datapath (\code{dc\_pe}, \code{dc\_array}, \code{dc\_ctrl}, \code{dc\_sram},
+\code{stream\_rx}, \code{stream\_tx}, \code{genasm\_top}). Wrote the timing constraints of both chips,
+reviewed the tests and flow changes, ran the fresh-clone sign-off run of M1, and wrote the M1 results
+summary, the M3 evaluation scripts (\code{make results}, the throughput model) and this report's
+architecture, milestone and throughput sections.
+
+\paragraph{Lixuan Xu (verification lead).} \pending{L3-3: Lixuan}
+
+\paragraph{Abdulhaseeb Khan (physical design lead).} \pending{H3-4: Haseeb}

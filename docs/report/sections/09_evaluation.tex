@@ -1,0 +1,153 @@
+% Section 9, Evaluation. 9.1, 9.5 and 9.8 are Srijan's (S3-2, S3-4); 9.2, 9.3, 9.4 and 9.6 Haseeb's
+% (H3-1, H3-2); 9.4 with Lixuan (L3-2); 9.7 Lixuan's (L3-1). Every number from results/m3/ or
+% results/m1/summary.md; the file is named next to it.
+\section{Evaluation}
+\label{sec:evaluation}
+
+\subsection{Method and workloads}
+\label{sec:method}
+Every chip number comes from one run of the flow, from a fresh clone of the commit we tagged,
+without restarts: synthesis, place and route, extraction, STA at eight views, fill, DRC, antenna,
+LVS, gate-level simulation with SDF, and Voltus with the gate-level activity
+(\code{results/m1/summary.md}). A script reads that run's reports into the tables of this section
+(\code{make results}, \code{results/m3/}). Throughput comes from a cycle model of the chip, checked
+against RTL simulation (Section~\ref{sec:throughput}).
+
+All measurements use the three workloads of Table~\ref{tab:workloads}. They are built from seeded
+random read and reference pairs at error rates of 0, 2, 5, 10 and 15\,\%, with the 64-base pattern
+limit of the chip. \code{S70} is the filter as a host would use it, sending only the text bases that
+can change the result. \code{L80} is one 64-base window of a long read with 10 to 15\,\% errors.
+\code{T16K} is the longest text the chip accepts, sent whole.
+
+\begin{table}[h]
+  \caption{Workloads (D-015). FILTER mode; $m$, $n$ nominal.}
+  \label{tab:workloads}
+  \small
+  \begin{tabular}{@{}lrrrl@{}}
+    \toprule
+    Name & $m$ & $n$ & $k$ & Use \\
+    \midrule
+    \code{S70} & 64 & 70 & 6 & short-read filter, text cut to $m+k$ \\
+    \code{L80} & 64 & 80 & 16 & one window of a long read \\
+    \code{T16K} & 64 & 16{,}384 & 6 & longest text, not cut \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+We report two rates. The \emph{chip} rate is what the chip does through its pads, limited by the
+8-bit, 100\,MHz input stream. The \emph{core} rate is the array fed at its own speed. GenASM assumes
+this when it sits in the logic layer of a memory stack. Our pads cannot deliver it, and we mark
+every number that uses it. Area per mm\textsuperscript{2} uses either the accelerator (DC array,
+controller and DC-SRAM: 0.0670\mmsq{}, \code{chip\_area.csv}) or the whole core box (1.656\mmsq{}).
+Energy per task is the chip's power divided by its task rate. GenASM's 28\,nm numbers are scaled to
+16\,nm with the factors of Stillmaker and Baas~\cite{stillmaker2017scaling}; we give both.
+
+\subsection{Area}
+\label{sec:area}
+% H3-2 (Haseeb): results/m3/chip_area.csv, compare_genasm.csv. Logic and SRAM separately; instantiated
+% and used bits (8 KB, all used); macro granularity; pads and PLL listed, not compared.
+\pending{H3-2: Haseeb}
+
+\subsection{Frequency}
+\label{sec:fmax}
+% H3-1 (Haseeb): results/m3/fmax.csv, chip_timing.csv, chip_paths.csv. Known now: the 50 worst setup
+% paths in both func views are full-cycle clk_pll paths from stream_rx state_q[2] to the dc_ctrl
+% bitmask flops; T - WNS gives 1.046 GHz (ss0p72v125c) and 1.080 GHz (ss0p72vm40c).
+\pending{H3-1: Haseeb}
+
+\subsection{Power and energy}
+\label{sec:power}
+% H3-2 (Haseeb) with L3-2 (Lixuan): results/m3/chip_power.csv, power_workloads.csv. The 34.87 mW of
+% record (m1_pll, 188 tasks in 162.4 us: 30.1 nJ per task on that mix); the S70 and T16K workloads;
+% energy per busy DC cycle; the PLL's library reports 0.01 mW.
+\pending{H3-2, L3-2: Haseeb, Lixuan}
+
+\subsection{Throughput and figures of merit}
+\label{sec:throughput}
+\paragraph{Model.} Loading a task takes $8 + \lceil m/4 \rceil + \lceil n/4 \rceil$ cycles of the
+100\,MHz stream clock. Running it takes $n + 70$ core cycles: about 4 to read the first text word,
+one per text base, 64 for the last token to cross the array, and a few for the result. With two task
+slots a task loads while the one before it runs, so the chip runs at the rate of the slower of the
+two. The model also takes into account that the loader takes one token per core cycle, which matters
+only when the core is slow. On the 845 tasks of our random regression, sent back to back in RTL
+simulation, the model predicts 418\,ns per task and the simulation measured 440\,ns (+5.3\,\%). With
+the core on the 25\,MHz bypass clock, where the array is the limit, it predicts 6{,}971\,ns against
+7{,}587\,ns measured (+8.8\,\%). The model leaves out the latency of the clock-domain crossings
+(\code{throughput\_check.csv}). \pending{L3-2: the same check on the three workloads.}
+
+\begin{table}[t]
+  \caption{Throughput at 1\,GHz with a 100\,MHz stream (model, \code{results/m3/throughput.csv}).
+    ``Core'' is the array fed at its own rate. Energy per task uses \pending{the 34.87\,mW of record
+    (another workload) until L3-2}.}
+  \label{tab:throughput}
+  \small
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    & Load & DC run & Chip & Core & Array & Energy \\
+    & (ns) & (ns) & (tasks/s) & (tasks/s) & busy & per task \\
+    \midrule
+    \code{S70}  & 420    & 140    & 2.38\,M & 7.14\,M & 33\,\% & 14.6\,nJ \\
+    \code{L80}  & 440    & 150    & 2.27\,M & 6.67\,M & 34\,\% & 15.3\,nJ \\
+    \code{T16K} & 41{,}200 & 16{,}454 & 24.3\,K & 60.8\,K & 40\,\% & 1{,}437\,nJ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The stream is the limit.} Table~\ref{tab:throughput} gives the rates. For every workload
+the input stream is slower than the array, and the array is busy only a third of the time. This is
+the cost of the decision to carry tasks on 8 bits at 100\,MHz (D-013), which is about GenASM's
+bandwidth per accelerator (105 to 142\,MB/s~\cite{senolcali2020genasm}). The task rate falls with
+text length, but the rate of text bases rises, from 167\,M per second for \code{S70} to 398\,M for
+\code{T16K} (\code{throughput\_sweep.csv}). A 16-bit input stream would halve the load time and double the chip
+rate, to 4.76\,M, 4.54\,M and 48.5\,K tasks per second. The stream would still be the limit, with
+the array busy 67 to 80\,\% of the time. It would also need 8 more signal pads, on a die whose size
+the pads already set.
+
+\paragraph{Per area and per watt.} At the chip rate, \code{S70} gives 35.5\,M tasks per second per
+mm\textsuperscript{2} of accelerator and 1.44\,M per mm\textsuperscript{2} of core. At the core rate
+the accelerator would give 107\,M. Per watt, \code{S70} gives \pending{68\,M tasks per joule at the
+power of record; L3-2}. \pending{Edlib per core: L3-1.}
+
+\paragraph{Cycles against GenASM's model.} GenASM gives the cycles of GenASM-DC as
+$m(m+k)k/(P w)$ without windows, with $P = 64$ PEs of $w = 64$ bits~\cite{senolcali2020genasm}. For
+\code{S70} that is 6.6 cycles, against our 140. For \code{L80} it is 20, against our 150. Their
+model divides the bitvector work by the 64 PEs, so it assumes all 64 are busy. Our controller keeps
+one task in the array at a time: only $k+1$ PEs compute (7 for \code{S70}), and each task pays 70
+cycles of filling and draining the array. GenASM's model also takes the text as $m + k$ bases long,
+so for \code{T16K} it gives the same 6.6 cycles while our chip runs over all 16{,}384 bases. On
+cycles per task, then, we do not reproduce GenASM's numbers. The proposal set that as the success
+criterion for the aligner. Section~\ref{sec:lessons} lists what would close the gap.
+
+\subsection{Comparison with GenASM}
+\label{sec:vs-genasm}
+% H3-2 (Haseeb): results/m3/compare_genasm.csv. GenASM's Table 1 rows GenASM-DC (0.049 mm2, 33 mW)
+% and DC-SRAM (0.013 mm2, 9 mW) at 28 nm, scaled; ours: DC array + dc_ctrl 0.0194 mm2, 28.4 mW;
+% DC-SRAM 0.0476 mm2, 2.56 mW (results/m3/summary.md). Energy per busy DC cycle.
+\pending{H3-2: Haseeb}
+
+\subsection{Comparison with Edlib, and filter accuracy}
+\label{sec:vs-edlib}
+% L3-1 (Lixuan): results/m3/edlib.csv. SHW mode with k, ecs04 (Xeon Gold 6338N), 1 and N processes,
+% per workload; agreement with the C model on every FILTER pair; false-accept and false-reject rates.
+% Per-core power and area as GenASM did (it took 10.4 W and 32.2 mm2 per Xeon Gold 6126 core); say
+% these are estimates.
+\pending{L3-1: Lixuan}
+
+\subsection{What we did not compare}
+\label{sec:not-compared}
+The proposal named four more baselines, and we ran none of them (D-015).
+\begin{itemize}
+\item \textbf{Darwin's GACT, in our flow.} GACT is an aligner~\cite{turakhia2018darwin}. Our chip
+  computes an edit distance and stores no traceback, so a comparison would set a filter against an
+  aligner. Mapping GACT's FPGA memories to the PDK's macros was planned alongside M2.
+\item \textbf{Minimap2, 12 threads.} Minimap2~\cite{li2018minimap2} is a complete read mapper. Its
+  alignment step corresponds to M2. Edlib computes exactly the function of our chip, so it is the CPU
+  baseline (Section~\ref{sec:vs-edlib}).
+\item \textbf{Shouji's data sets.} Their reads are 100 and 250 bases long~\cite{alser2019shouji}, and
+  our chip takes patterns of at most 64. We measure the filter's accuracy against Edlib instead,
+  with Shouji's definitions.
+\item \textbf{Reads of 100 to 250 bases and of 1 to 10\,kb.} These need the windowed aligner. We
+  give rates per text length for 64-base patterns instead.
+\end{itemize}
+GenASM's own comparisons with these tools are in its paper. We cite them where they help, and we
+do not mix their numbers with ours.

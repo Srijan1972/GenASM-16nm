@@ -1,0 +1,17 @@
+% Abstract (Srijan, S3-4), at most 200 words. Written last: check every number against
+% results/m1/summary.md and results/m3/ before the PDF is exported.
+\begin{abstract}
+Approximate string matching dominates the cost of mapping sequencing reads to a reference genome.
+GenASM (MICRO 2020) showed that a Bitap-based accelerator does this work in 0.334\mmsq{} and 101\,mW
+in 28\,nm, but its hardware was never released. We reimplemented GenASM's distance-calculation
+engine, GenASM-DC, from the paper in TSMC 16\,nm and took it to a DRC-, LVS- and timing-clean layout.
+The chip holds a 64-PE systolic array of 64-bit bitvector processing elements, 8\,KB of banked SRAM,
+an SPI register interface, and 8-bit task and result streams behind asynchronous FIFOs, with a PLL in
+a 31-signal-pad ring. For every threshold up to 255 it returns the edit distance of a pattern of up
+to 64 bases against a text of up to 16{,}384 bases, equal bit for bit to the GenASM software on every
+regression task. It closes 1\,GHz at the slow corner with 44\,ps of slack. The accelerator takes
+0.067\mmsq{}, and the whole chip draws 34.9\,mW on a gate-level workload. The 8-bit input stream
+limits it to 2.4\,M tasks per second for 64-base reads, \pending{N}$\times$ a single CPU thread
+running Edlib. The traceback engine was not built, and we report what that changes in the
+comparison with GenASM.
+\end{abstract}
