@@ -1,6 +1,8 @@
 # Gate-level regression: `make gls MS=m0 DESIGN=<design>` (flow/gls/run.sh).
 # One line per test:
-#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset expression>  [activity]
+#   <design>  <test directory in verif/unit or verif/chip>  <DUT instance path>  <reset expression>  [activity[=<names>] | -]  [ondemand]
+# activity: `make gls ACTIVITY=1` records the test's workload for the power analysis; with
+# names, one file per name. ondemand: the test runs only with GLS_TEST=<test>.
 # The test's own testbench is reused; its RTL is replaced by the routed netlist of <design>.
 # The reset expression is 0 while the design is held in reset and 1 in operation. It is a
 # Verilog expression over testbench signals, written without spaces: the reset pin, or a
@@ -27,3 +29,7 @@ genasm_top  m1_smoke       tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&
 genasm_top  m1_dc_regress  tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
 genasm_top  m1_pll         tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))  activity
 genasm_top  m1_reset       tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))
+
+# M3 evaluation workloads (D-015), not part of the sign-off runs:
+#   make gls MS=m1 DESIGN=genasm_top GLS_TEST=m1_power CORNER=setup_ssm40 ACTIVITY=1
+genasm_top  m1_power       tb.h.dut  tb.h.rst_n&(tb.h.pll_bypass|(tb.h.pll_lock&~tb.h.pll_pd))  activity=S70,L80,T16K  ondemand

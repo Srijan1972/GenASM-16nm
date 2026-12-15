@@ -1,0 +1,7 @@
+# lx2349 clone, routed netlist of 9da33cf (same RTL and flow as the run of record); GLS: make gls MS=m1 DESIGN=genasm_top GLS_TEST=m1_power CORNER=setup_ssm40 ACTIVITY=1
+# Voltus, view func_typ_tt25, activity of the SDF-annotated gate-level simulation at setup_ssm40 (1 GHz core, 100 MHz stream).
+# The PLL has no power table in the library (results/m1/summary.md), so pll_mw is not its real power.
+workload,tasks,window_ns,dc_cycles,total_mw,internal_mw,switching_mw,leakage_mw,dc_array_mw,dc_ctrl_mw,dc_sram_mw,stream_rx_mw,stream_tx_mw,spi_mw,pll_mw,pads_mw,nets_annotated,energy_per_task_nj,dc_energy_per_busy_cycle_pj,dc_array_energy_per_busy_cycle_pj,dc_sram_energy_per_busy_cycle_pj
+S70,500,215220.0,70500,35.079,28.124,6.313,0.6416,25.41,3.09,2.532,0.4375,0.3904,0.2532,0.01002,0.8281,49758/49758,15.099,94.733,77.571,7.730
+L80,500,225240.0,75500,35.422,28.365,6.412,0.6450,25.77,3.097,2.531,0.4389,0.3899,0.2532,0.01002,0.8058,49758/49758,15.957,93.670,76.880,7.551
+T16K,10,428640.0,164550,35.231,28.305,6.279,0.6469,25.57,3.201,2.619,0.4428,0.3856,0.2532,0.01002,0.6205,49758/49758,1510.136,81.769,66.608,6.822
