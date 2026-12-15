@@ -1,0 +1,12 @@
+# M3 (E3-3, as built): the layout files in the course dropbox of ak13118, submitted to the autograder on
+# 2026-12-14 22:20 EST (LVS passes; the DRC step ran out of time and is run by the TA).
+#
+# genasm_top.filled.gds.gz: the GDS of results/m3/submission.md5, unchanged.
+# genasm_top.lvs.v: the LVS netlist of results/m3/submission.md5 (b55c740551ae3b0e230774511060b264) with the
+#   53,856 tap and 22,278 boundary cell instances removed by eval/strip_lvs_netlist.py. They have no devices,
+#   and the autograder's LVS does not drop them from the source as our flow does.
+#
+# Check on the server, as ak13118:
+#   md5sum -c results/m3/submission_dropbox.md5
+eb22ea0376f5776af17a785af8580f4f  /projects/ece9433fa26/dropbox/ak13118/genasm_top.filled.gds.gz
+301b648ef9203bed56dd8bdd7e96fad5  /projects/ece9433fa26/dropbox/ak13118/genasm_top.lvs.v
