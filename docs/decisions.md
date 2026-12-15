@@ -267,3 +267,60 @@ redone. Cells and macros fill 12 % of the core (Innovus, post-route, without fil
 closes on it (M1.md section 1). The widths come from the arrangements in `CFG(fp_study_arrs)`; the
 stripe counts from the macro LEF and the M9 row of `TECH(chip_pg_mesh_low)`, checked against the
 stripes in the routed `genasm_top` (2026-12-13).
+
+### D-015  M3 scope: the M1 chip is the final chip; workloads, baselines, metrics
+**Status:** accepted 2026-12-15  **Owner:** Srijan (S3-1 in [milestones/M3.md](milestones/M3.md))
+- **The final chip is M1**: `genasm_top` at tag `m1`, unchanged. M2 (TB-SRAMs, traceback, CIGAR) is
+  not built: the fallback agreed at the progress meeting ("if M2 is not clean by Dec 10, M1 is the
+  chip we submit and the M3 evaluation runs on it"). The M2 notes in D-012 and D-014 stay as future
+  work. Between `m1` and `m3` nothing the layout depends on changes (`rtl/`, `env/`, `flow/common/`,
+  `flow/syn/`, `flow/pnr/`, `flow/rc/`, `flow/pv/`), so the GDS submitted on 2026-12-15 is the `m3`
+  layout.
+- **Workloads.** Every M3 measurement uses these: the chip's throughput, Edlib and power. Pairs come
+  from `gen_pairs.py` with fixed seeds at error rates 0, 2, 5, 10 and 15 %, built as
+  `m1_dc_regress` builds its sets. Pairs whose pattern is longer than 64 are dropped, and each text
+  is cut to n. FILTER mode.
+
+  | Name | m | n | k | Use case |
+  |---|---|---|---|---|
+  | `S70` | 64 | 70 = m + k | 6 | short-read filter: the host sends only the text bases that can change the result (D-012) |
+  | `L80` | 64 | 80 = m + k | 16 | one 64-base window of a long read at 10 to 15 % error (GenASM's PacBio and ONT rates) |
+  | `T16K` | 64 | 16384 | 6 | the longest text the chip takes, when the host does not cut the text |
+
+- **Baselines.**
+  - Measured: Edlib, the C++ library at a pinned release, in SHW (prefix) mode with the task's k.
+    SHW is the chip's FILTER result (M1.md L1-5). It runs on `ecs04`, with 1 process and with N
+    processes.
+  - Scaled: the "GenASM-DC (64 PEs)" and "DC-SRAM (8 KB)" rows of GenASM's Table 1 (28 nm). The
+    TB rows have no counterpart on our chip.
+  - Cited from the papers: GenASM against Shouji (filter accuracy and speed), Edlib and ASAP.
+  - **Not run: Darwin's GACT and Minimap2.** Both are aligners, and the M1 chip produces an edit
+    distance, not an alignment. Their counterpart was M2. The report cites GenASM's published
+    comparisons with them and says why we did not run them.
+- **Metrics.**
+  - Chip tasks/s: bounded by the 8-bit, 100 MHz input stream.
+  - Core tasks/s: the array fed at its own rate. This is GenASM's assumption of in-memory
+    bandwidth, and the report says so wherever it uses it.
+  - Energy per task: power × window / tasks.
+  - Energy per busy DC cycle (with `DC_CYCLES`).
+  - Tasks/s per mm², with two areas: the accelerator (DC array + `dc_ctrl` + DC-SRAM, cell area
+    after routing) and the core box (1.656 mm²).
+  - Tasks/s per W.
+  - The power of record stays the 34.87 mW of `results/m1/`. Workload power is labelled with the
+    clone and netlist it was measured on.
+- **Node scaling.** GenASM's 28 nm numbers are scaled to 16 nm with the factors of Stillmaker and
+  Baas (Integration, vol. 58, 2017), area and power at their nominal voltages. Haseeb records the
+  factors used (M3.md H3-2). Where their tables do not list a node, interpolate between the
+  neighbouring nodes and say so in the report; DeepScaleTool (Sarangi and Baas, 2021) lists 28 nm
+  but not 16 nm. Both the 28 nm and the scaled numbers are reported.
+- **Frequency.** The frequency of record stays 1 GHz, the frequency of every gate-level simulation.
+  The highest frequency the layout closes at is an STA result (M3.md H3-1): T − WNS per setup view,
+  confirmed by STA at that period.
+- **D-013's open point** ("revisit 16-bit input in M3 with the measured utilization") is answered
+  by analysis in `results/m3/`, with no RTL change.
+
+**Why:** M2 was not started by the Dec 10 date of the fallback, and the course deadline
+(2026-12-15) leaves one day. The chip computes edit distance for one 64-base pattern word.
+Edlib's SHW mode is exactly that function on a CPU, and GenASM's DC rows are exactly that hardware.
+GACT and Minimap2 align, so a number from them would compare a filter with an aligner. Fixing the
+workloads once makes the chip, CPU and power numbers comparable.
