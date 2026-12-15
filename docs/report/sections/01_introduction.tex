@@ -1,8 +1,30 @@
-% Section 1, Introduction (Lixuan, L3-3). Start from the proposal's section 1 (Overleaf) and cut it:
-% read mapping and where approximate string matching sits (the proposal's Fig. 1), why the cost
-% matters, Bitap and GenASM, and that GenASM's hardware was never released.
-% Add one paragraph on what the chip turned out to be: the pre-alignment filter (GenASM-DC),
-% signed off; the aligner (traceback, M2) not built (D-015).
+% Section 1, Introduction (Lixuan, L3-3). Drafted from the proposal's section 1 (Project_Proposal.pdf),
+% shortened; the last paragraph from results/m1/summary.md, results/m3/summary.md and D-015.
 \section{Introduction}
 \label{sec:intro}
-\pending{L3-3: Lixuan}
+A sequencing machine cannot read a genome in one piece. It produces millions of short fragments,
+called reads, and a mapper places each one on a reference genome in four steps: indexing the
+reference, seeding to find candidate locations for each read, pre-alignment filtering to discard the
+candidates that cannot match, and alignment to find how the read differs from the reference. Reads
+carry sequencing errors (about 0.1\,\% for short reads, 10 to 15\,\% for long reads) as well as
+genetic variation, so filtering and alignment are both approximate string matching (ASM): finding a
+pattern in a text with at most $k$ insertions, deletions and substitutions. Mappers such as
+Minimap2~\cite{li2018minimap2} do this with dynamic programming, whose cost grows with the product of
+the two lengths. GenASM measured 59 to 119\,W for the alignment step alone on a 12-thread
+server~\cite{senolcali2020genasm}.
+
+The Bitap algorithm~\cite{wu1992agrep} does ASM with shifts, ANDs and ORs on bitvectors. GenASM
+extended it to long reads, removed its loop-carried dependencies, added a traceback, and proposed an
+accelerator for the logic layer of 3D-stacked memory: a 64-PE systolic array for the distance
+calculation (GenASM-DC), a traceback engine (GenASM-TB) and 104\,KB of SRAM. In 28\,nm it reported
+0.334\mmsq{} and 101\,mW per accelerator at 1\,GHz~\cite{senolcali2020genasm}. Only the software is
+public. The hardware was never released, so these numbers cannot be checked in another process or
+built upon.
+
+We set out to reimplement GenASM in TSMC 16\,nm from its paper (Section~\ref{sec:approach}). The chip
+we signed off is the distance-calculation half: a pre-alignment filter that returns the edit
+distance of a pattern of up to 64 bases against a text of up to 16{,}384 bases, equal to the GenASM
+software's on every test, and DRC-, LVS- and timing-clean at 1\,GHz. The traceback engine, our
+second milestone, was not built (Section~\ref{sec:milestones}). This report therefore evaluates the
+filter chip: against GenASM's own figures for the same two components, scaled to 16\,nm, and against
+Edlib~\cite{sosic2017edlib} on a server CPU (Section~\ref{sec:evaluation}).

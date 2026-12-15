@@ -1,8 +1,8 @@
 # M3 results: evaluation of the M1 chip `genasm_top`
 
-**Status: draft, 2026-12-15 10:00.** This file is M3 task S3-3 ([docs/milestones/M3.md](../../docs/milestones/M3.md)).
-The scope is D-015: the final chip is M1, unchanged. Each section names the task that fills it in. Lixuan's L3-1 and
-L3-2 are in. Rows marked **pending** wait for Haseeb (H3-1, H3-2), and the numbers freeze at 17:00 on 2026-12-15.
+**Status: complete, 2026-12-15 14:00.** This file is M3 task S3-3 ([docs/milestones/M3.md](../../docs/milestones/M3.md)).
+The scope is D-015: the final chip is M1, unchanged. Each section names the task it comes from. Every number of the
+report comes from this directory or from [results/m1/summary.md](../m1/summary.md).
 
 Every CSV in this directory comes from a script in the repository:
 
@@ -14,8 +14,8 @@ Every CSV in this directory comes from a script in the repository:
 | `edlib.csv` | `bash baselines/cpu/run_edlib.sh` (L3-1) | Lixuan, on `ecs05` |
 | `workloads.csv` | `make sim MS=m1 TEST=m1_power`, then `eval/workloads_csv.py` (L3-2) | RTL simulation in Lixuan's clone |
 | `power_workloads.csv` | `make gls MS=m1 DESIGN=genasm_top GLS_TEST=m1_power CORNER=setup_ssm40 ACTIVITY=1`, `make power` per activity file, then `eval/power_workloads_csv.py` (L3-2) | Lixuan's clone, routed netlist of 9da33cf |
-| `fmax.csv` | **pending** (H3-1, `make fmax`) | the run of record |
-| `compare_genasm.csv` | **pending** (H3-2) | the CSVs above and GenASM's Table 1 |
+| `fmax.csv`, `fmax_runs.csv` | `make fmax MS=m1 DESIGN=genasm_top SRC_RUNS=$HOME/ASOC/Project/GenASM-16nm/runs/m1 RESULTS_DIR=results/m3` (H3-1; `flow/sta/run_fmax.sh`) | the run of record, read only |
+| `compare_genasm.csv` | `python3 -I eval/compare_genasm.py --results results/m3` (H3-2) | the CSVs above, GenASM's Table 1 and Stillmaker and Baas 2017 |
 
 ## The chip and the submitted files
 
@@ -29,6 +29,12 @@ and every value agrees with `results/m1/summary.md`, with one difference. The si
 the filled OASIS of record, and Calibre DRC (0 of 2299 checks), antenna (0 of 48) and LVS (CORRECT) were run again
 on the GDS itself. Our LVS boxes our SRAM macro `TS6N16ADFPCLLLVTA128X64M4FWSHOD`; without that box the result is
 INCORRECT.
+
+The files went to the course from `ak13118`'s dropbox ([submission_dropbox.md5](submission_dropbox.md5)): the same GDS,
+and the LVS netlist with its 53,856 tap and 22,278 boundary cell instances removed by `eval/strip_lvs_netlist.py`,
+because the course's LVS does not drop these device-less cells as our flow does. With that netlist the course's LVS
+passes, and it boxes our SRAM. Both md5 files check (2026-12-15), and the script rebuilds the submitted netlist's
+md5 `301b648e...` from the run's `lvs.v`.
 
 `chip_checks.csv` lists every PASS/FAIL line of every stage summary of the run: 76 lines, 0 FAIL.
 
@@ -70,14 +76,31 @@ The chip's pairs are the first ones of Edlib's.
 The DC-SRAM holds 8 KB, and M1 uses all of it: two task slots × 16,384 bases × 2 bits. The 8 macros take 46,546 µm²,
 which is 70 % of the accelerator.
 
-## Frequency (`chip_timing.csv`, `chip_paths.csv`; H3-1 pending)
+## Frequency (`chip_timing.csv`, `chip_paths.csv`, `fmax.csv`, `fmax_runs.csv`; H3-1)
 
 Worst setup slack at 1 GHz: +0.044 ns at `ss0p72v125c`, +0.074 ns at `ss0p72vm40c`. The 50 worst setup paths of
-both func views are full-cycle `clk_pll` paths (edge gap 1.000 ns). All of them run from `stream_rx` `state_q[2]` to
-the `dc_ctrl` bitmask flops `pm_q`, at +0.044 to +0.066 ns (`ss0p72v125c`). The slack-derived limit 1 / (T − WNS)
-therefore applies to them: **1.046 GHz** at `ss0p72v125c` and 1.080 GHz at `ss0p72vm40c`. H3-1 confirms it with STA
-at that period, where the fixed `set_max_delay` constraints of the CDC paths also count. The frequency of record stays
-1 GHz (D-015).
+both func views are full-cycle `clk_pll` paths (edge gap 1.000 ns), all from `stream_rx` `state_q[2]` to the
+`dc_ctrl` bitmask flops `pm_q`, at +0.044 to +0.066 ns (`ss0p72v125c`). The slack-derived estimate
+1 / (T − WNS) is 1.046 GHz at `ss0p72v125c` and 1.080 GHz at `ss0p72vm40c`.
+
+`make fmax MS=m1 DESIGN=genasm_top SRC_RUNS=<run of record> RESULTS_DIR=results/m3` reran Tempus on the routed
+netlist and SPEF of record with the `clk_pll` period, and the three `set_max_delay` limits of one `clk_pll`
+period, set to each of 1.000 to 0.925 ns:
+
+| Setup view | WNS at 1 GHz | Estimate | Closed by STA | Fails next |
+|---|---|---|---|---|
+| `ss0p72v125c` | +0.044 ns | 1.046 GHz | 0.956 ns, 1.046 GHz (setup slack 0.000) | 0.955 ns: setup −0.001 |
+| `ss0p72vm40c` | +0.074 ns | 1.080 GHz | 0.948 ns, 1.055 GHz (setup slack +0.022) | 0.947 ns: the DC-SRAM's minimum clock period |
+
+- The setup slack moves exactly with the period in both views, so the estimate holds for the logic.
+- At `ss0p72vm40c` the logic would close 0.926 ns, but the TS6 macros' write-clock pin `CLKW` fails its
+  minimum-period check from 0.947 ns (one macro, `u_bank2`; all 8 at 0.930 ns): the SRAM, not the logic, sets
+  the limit at the cold corner, with 22 ps of setup slack left at 0.948 ns. At `ss0p72v125c` the same check
+  fails from 0.945 ns, below the setup limit.
+- Pulse widths pass at every period tried. Hold does not depend on the period.
+- The PLL steps in 25 MHz with the 25 MHz reference: 1.025 GHz is the highest setting that closes at both corners
+  (1.050 GHz fails setup at `ss0p72v125c`). The stream clock stays 100 MHz (pads). The frequency of record stays
+  1 GHz (D-015).
 
 ## Power (`chip_power.csv`, `power_workloads.csv`)
 
@@ -172,22 +195,44 @@ GenASM's model also takes the text to be m + k long, as a host that cuts the tex
 send (D-012). On cycles per task we therefore do not reproduce GenASM's numbers. This was the proposal's success
 criterion for the aligner. The report says so (§9.5, §9.8).
 
-## Comparison with GenASM's Table 1 (H3-2 pending)
+## Comparison with GenASM's Table 1 (`compare_genasm.csv`, H3-2)
 
-GenASM's numbers are at 28 nm, not scaled. Ours are at 16 nm. Scaling follows D-015 (Stillmaker and Baas), done in
-H3-2.
+`eval/compare_genasm.py`. GenASM's numbers are at 28 nm low-power, 1 GHz. They are scaled to 16 nm with Stillmaker
+and Baas (Integration, 2017), as D-015 fixes it:
+- **Area:** the method of their Table 4, the geometric mean of the ratios of (feature size)², (metal-1 half pitch)²
+  and the 4-transistor gate size of their Table 3. Their tables have 16 nm (the ITRS "16/14" node) but no 28 nm, so
+  28 nm is interpolated between 32 and 20 nm, linearly in log(size) against log(node). area(28) / area(16) = **1.96**.
+- **Energy and power:** their Eq. (6) with Table 5, each paper node at its nominal VDD (Table 2), 28 nm
+  interpolated in log(energy factor) between 32 and 20 nm, and our 16 nm at 0.8 V, the voltage of our power
+  numbers. Energy per operation scales by **0.30** with their high-performance (HP) device models and **0.24**
+  with their low-power ones (LP: high-k LP 32 nm, multi-gate LSTP 20 and 16 nm). Both designs run at 1 GHz, so
+  power scales like energy. Their Eq. (10) power factor models standby power at 1 MHz and is not used.
+- The corrigendum of the paper (on its landing page) corrects the numbers of its worked example, not Table 5.
 
-| | GenASM, 28 nm | Ours, 16 nm |
-|---|---|---|
-| DC logic (GenASM-DC, 64 PEs / our DC array + `dc_ctrl`) | 0.049 mm², 33 mW | 0.0194 mm², 28.4 mW |
-| DC-SRAM (8 KB) | 0.013 mm², 9 mW | 0.0476 mm², 2.56 mW |
-| Sum | 0.062 mm², 42 mW | 0.0670 mm², 31.0 mW |
+| | GenASM, 28 nm | GenASM, 16 nm (HP / LP) | Ours, 16 nm | Ours / GenASM (HP / LP) |
+|---|---|---|---|---|
+| Area, DC logic (GenASM-DC 64 PEs; our DC array + `dc_ctrl`) | 0.049 mm² | 0.0251 mm² | 0.0194 mm² | 0.78 |
+| Area, DC-SRAM (8 KB) | 0.013 mm² | 0.0066 mm² | 0.0476 mm² | 7.2 |
+| Area, accelerator | 0.062 mm² | 0.0317 mm² | 0.0670 mm² | 2.1 |
+| Power, accelerator, `S70` | 42 mW | 12.5 / 9.96 mW | 31.0 mW | 2.5 / 3.1 |
+| Power, accelerator, record (`m1_pll`) | 42 mW | 12.5 / 9.96 mW | 31.0 mW | 2.5 / 3.1 |
+| Energy per DC cycle, array always busy | 42 pJ | 12.5 / 9.96 pJ | 35.3 pJ (estimate) | 2.8 / 3.5 |
+| Energy per busy DC cycle, `S70`, measured | 42 pJ | 12.5 / 9.96 pJ | 94.7 pJ | 7.6 / 9.5 |
+| DC cycles per task, `S70` / `L80` | 6.6 / 20 (model) | same | 141 / 151 | 21 / 7.6 |
+| DC energy per task at the array rate, `S70` | 276 pJ | 82 / 65 pJ | 4,980 pJ | 61 / 76 |
 
-- Our SRAM is 3.7 times GenASM's area for the same 8 KB. The PDK has fixed 1 KB macros and no SRAM compiler (plan,
-  finding 1).
-- Our power is at stream-bound utilization: the array is busy about a third of the time. GenASM's is from their
-  model. H3-2 compares energy per busy DC cycle. The workload runs show that our power hardly changes with the
-  utilization (see Power), so it must not be scaled up by 1 / utilization.
+- **Full-utilization estimate.** `S70` and `T16K` have the same k and differ only in how busy the array is (32.8 and
+  38.4 %). The accelerator's power, 31.03 and 31.39 mW, extrapolated linearly to 100 % gives 35.3 mW: 35.3 pJ per
+  DC cycle. It is not the measured power divided by the utilization, because the power hardly follows it (Power).
+- **Area.** Our DC logic is 0.78× GenASM's, scaled. GenASM's PEs also write 192 traceback bits each per cycle; ours
+  have no such path. Our SRAM is 7.2× GenASM's: 8 fixed 1 KB macros, each with its own periphery (the PDK has no
+  memory compiler), against a compiled 8 KB. The accelerator is 2.1× GenASM's scaled area.
+- **Power.** Ours is 2.5 to 3.1× GenASM's scaled power, measured after routing with the clock tree and gate-level
+  activity, at a third of full use; GenASM's comes from its estimate of the array's activity.
+- **Per task** the gap is 61 to 76× in DC energy on `S70`: 21× the cycles (throughput section) at 2.8 to 3.5× the
+  energy per cycle.
+- **The proposal's success criterion** (area and power below GenASM's scaled figures) is met for the DC logic's
+  area only.
 
 ## Edlib (`edlib.csv`, L3-1)
 
@@ -242,9 +287,9 @@ so.
 
 | Numbers | Run |
 |---|---|
-| Area, timing, paths, power of record, stage times, checks | the run of record: `d65b623`, `~/ASOC/Project/GenASM-16nm` (`sg9109`, `ecs04`), 2026-12-14 |
+| Area, timing, paths, power of record, stage times, checks, fmax | the run of record: `d65b623`, `~/ASOC/Project/GenASM-16nm` (`sg9109`, `ecs04`), 2026-12-14 |
 | Model check | `m1_dc_regress` RTL simulation in `sg9109`'s `genasm-n16` (2026-12-11, RTL of `m1-rtl-v1`) and in the E1-3 run (same pairs, same result): 440 ns and 7,587 ns per task |
-| Submitted GDS | `genasm-n16/runs/submit_m1`, 2026-12-14 |
+| Submitted GDS and LVS netlist | `genasm-n16/runs/submit_m1`, 2026-12-14; in `ak13118`'s dropbox, the netlist without tap and boundary cells |
 | Workload throughput | `m1_power` RTL simulation in Lixuan's clone; the gate-level run gives the same numbers |
 | Workload power | Lixuan's clone at 9da33cf: same RTL and flow as the run of record, same worst slacks, not the same layout |
 | Edlib | `ecs05` (same CPU as `ecs04`), 2026-12-15, with the load at the time of each run |

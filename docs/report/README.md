@@ -21,7 +21,8 @@ TECTONIC_CACHE_DIR=$d/cache $d/tectonic -X compile --keep-logs main.tex   # main
 | `main.tex` | the document; `\pending{...}` (red) marks text that waits for an M3 task |
 | `sections/NN_*.tex` | one file per section; the comment at the top names the owner and the sources |
 | `refs.bib` | references (the proposal's six, plus those added for the report) |
-| `figures/*.pdf` | figures; `figures/src/*.py` draws them, `eval/plots.py` (H3-3) draws the plots |
+| `figures/*.pdf` | figures (PNG copies for the slides): `block_diagram`, `milestones` and `layout` from `figures/src/*.py`; `area`, `power`, `throughput` and `compare` from `eval/plots.py` (H3-3) |
+| `main.pdf` | the PDF, built with the check build below (2026-12-15) |
 
 **Overleaf.** Create the project from the course's ACM template. Then upload `main.tex`, `refs.bib`,
 `sections/` and `figures/*.pdf` over it. Or use "New project → Upload project" with a zip of
@@ -38,4 +39,10 @@ uv venv /tmp/$USER/plotenv && VIRTUAL_ENV=/tmp/$USER/plotenv uv pip install matp
 /tmp/$USER/plotenv/bin/python -I docs/report/figures/src/block_diagram.py \
     --area results/m3/chip_area.csv --out docs/report/figures/block_diagram.pdf
 /tmp/$USER/plotenv/bin/python -I docs/report/figures/src/milestones.py --out docs/report/figures/milestones.pdf
+/tmp/$USER/plotenv/bin/python -I eval/plots.py --results results/m3 --out docs/report/figures
+L=$PDK_ROOT; /tmp/$USER/plotenv/bin/python -I docs/report/figures/src/layout.py \
+    --def $HOME/ASOC/Project/GenASM-16nm/runs/m1/pnr/genasm_top/outputs/genasm_top.def.gz \
+    --lef $L/stdio/LEF/N16ADFP_StdIO.lef $L/bondpad/LEF/N16ADFP_BondPad.lef \
+          $L/sram/LEF/N16ADFP_SRAM_100a.lef $L/pll/LEF/lef/n16adfp_pll_100a_10lm.lef \
+    --out docs/report/figures/layout.pdf     # reads the run of record: sg9109 only
 ```

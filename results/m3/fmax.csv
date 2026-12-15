@@ -1,0 +1,3 @@
+view,wns_1ghz_ns,slack_period_ns,slack_fmax_ghz,closed_period_ns,closed_setup_slack_ns,closed_fmax_ghz,failed_period_ns,failed_because,pll_ghz,periods_tried,source
+func_setup_ss125,0.044,0.956,1.046,0.956,0.000,1.046,0.955,setup -0.001,1.025,1.000 0.976 0.957 0.956 0.955 0.952 0.950 0.948 0.947 0.946 0.945 0.930 0.926 0.925,/home/sg9109/ASOC/Project/GenASM-16nm/runs/m1
+func_setup_ssm40,0.074,0.926,1.080,0.948,0.022,1.055,0.947,clock_period 0.000 (u_genasm_core/u_dc_sram/u_bank2/u_mem/CLKW),1.050,1.000 0.976 0.957 0.956 0.955 0.952 0.950 0.948 0.947 0.946 0.945 0.930 0.926 0.925,/home/sg9109/ASOC/Project/GenASM-16nm/runs/m1

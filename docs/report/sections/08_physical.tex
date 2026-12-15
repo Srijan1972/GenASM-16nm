@@ -1,8 +1,66 @@
-% Section 8, Physical design and sign-off (Haseeb, H3-4). Sources: results/m1/summary.md,
-% spec 7.4, D-014, docs/flow_notes.md, results/m3/submission.md5, chip_checks.csv.
-% Flow (Genus, Innovus, Quantus, Tempus, Voltus, Conformal, Calibre) from TSMC's ADFP Lab flow;
-% die, pad ring and bumps; floorplan (layout figure, H3-3); timing per view; DRC, antenna, LVS on the
-% submitted GDS, and the LVS box of our SRAM macro; the gates added in M1 (slew, load, endpoints).
+% Section 8, Physical design and sign-off (Haseeb, H3-4). Drafted for the team from
+% results/m1/summary.md, D-014, docs/flow_notes.md, results/m3/chip_checks.csv, submission.md5,
+% submission_dropbox.md5 and the E3-3 as-built note of docs/milestones/M3.md. Layout figure: H3-3.
 \section{Physical Design and Sign-Off}
 \label{sec:physical}
-\pending{H3-4: Haseeb}
+\paragraph{Flow.} One make target per stage, the same scripts for both chips: Genus synthesis,
+Innovus place and route in eight saved steps, Quantus extraction, Tempus STA, Conformal equivalence,
+Calibre dummy fill, DRC, antenna and LVS, and Voltus power. Every stage ends in gates that read the
+tool's own reports (worst slack per view, slew, load and fanout limits, unconstrained endpoints, DRC
+and LVS results) and fail the run if any is not met. Timing is signed off in eight views: two modes,
+the core on the PLL (func) or on the 25\,MHz reference (bypass), at two slow corners for setup
+(0.72\,V, $-40$ and 125\,\textdegree{}C) and two fast corners for hold (0.88\,V). The record run went
+from a fresh clone through \code{make signoff} in one pass of 2\,h\,22\,min.
+
+\paragraph{Floorplan.} Figure~\ref{fig:layout} shows the chip. The die is 1685.52 $\times$
+1684.224\um{} (2.84\mmsq{}) and the core 1285.92 $\times$ 1287.936\um{} (1.66\mmsq{}). The pads set
+that size, not the logic (D-014): each of the 31 signal pads needs a bump of its own near the edge,
+which takes two $7 \times 7$ arrays of the PDK's bump lattice. Standard cells cover 1.6\,\% of the
+core, and 12\,\% with the macros. The eight DC-SRAM macros stand above the PLL in two rows of four.
+An SRAM macro receives its supply only where a top-level power stripe crosses its pins, so their
+$x$ positions follow the stripes; a macro study without a power grid had missed this (D-014).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/layout}
+  \caption{The routed chip, drawn from its DEF: die, core box, pad ring, bumps, the 8 DC-SRAM
+    macros and the PLL as boxes, and each logic cell as a dot coloured by block. Decap, filler, tap
+    and boundary cells are not drawn. \code{docs/report/figures/src/layout.py}.}
+  \label{fig:layout}
+\end{figure}
+
+\paragraph{Timing.} Table~\ref{tab:timing} gives the worst slacks. The critical path runs from the
+stream parser's state through the token's kind and the controller's ready signal to the load enable
+of the 512 pattern-mask flip-flops. Synthesis estimated +286\,ps; routing left +44\,ps.
+
+\begin{table}[tb]
+  \caption{Worst slack after routing, Tempus with Quantus parasitics, in ns
+    (\code{chip\_timing.csv}).}
+  \label{tab:timing}
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    View & func (1\,GHz PLL) & bypass (25\,MHz) \\
+    \midrule
+    setup, ss 0.72\,V, $-40$\,\textdegree{}C & +0.074 & +0.581 \\
+    setup, ss 0.72\,V, 125\,\textdegree{}C  & +0.044 & +0.558 \\
+    hold, ff 0.88\,V, 125\,\textdegree{}C   & +0.014 & +0.008 \\
+    hold, ff 0.88\,V, $-40$\,\textdegree{}C & +0.011 & +0.007 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{What the gates caught.} Three problems passed every check of the first M1 run and were
+found only by reading reports: 812 pins over the library's slew limit, an unconstrained-endpoint
+check that read 2 of 683 pins, and the PLL output of the M0 chip at its load limit. Each is a gate
+now, and the final run has none. Hold fixing and slew repair undid each other on enables with many
+loads, so the route step now alternates them and fixes cell sizes in the late hold passes.
+
+\paragraph{Physical verification.} Calibre finds 0 results in 2{,}299 DRC checks and 0 in 48 antenna
+checks, none waived, and LVS is CORRECT. Innovus reports 18 antenna violations from the LEF data that
+its router cannot repair, because the library has no diode cell; the Calibre antenna deck, which
+decides, has none. Our LVS treats our SRAM macro as a black box, as the PDK's lab runset does for its
+own SRAM types. We exported the GDS from the filled layout and reran DRC, antenna and LVS on the GDS
+itself (\code{submission.md5}). The course's checker needed one change: its LVS keeps the 76{,}134
+tap and boundary cells, which have no devices and which our flow drops, so we submitted the netlist
+without them, and its LVS then passed (\code{submission\_dropbox.md5}).

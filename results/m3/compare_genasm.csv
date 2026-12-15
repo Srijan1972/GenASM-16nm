@@ -1,0 +1,24 @@
+# Scaling (Stillmaker and Baas 2017, D-015): area(28 nm) / area(16 nm) = 1.9555; 28 nm interpolated between 32 and 20 nm at t = 0.2841 in log(node) (half pitch 40.85 nm, gate 0.5807 um2)
+# energy hp: EF(28 nm, interpolated at nominal VDD) = 0.4057; EF(16 nm, 0.8 V) = 0.1203 (at its nominal 0.86 V: 0.1423); energy and power at 1 GHz scale by 0.2965
+# energy lp: EF(28 nm, interpolated at nominal VDD) = 0.4145; EF(16 nm, 0.8 V) = 0.0983 (at its nominal 0.86 V: 0.1125); energy and power at 1 GHz scale by 0.2372
+# GenASM: Senol Cali et al., MICRO 2020, Table 1 (28 nm LP, 1 GHz). Ours: the run of record and Lixuan's gate-level workload power (power_workloads.csv). Written by eval/compare_genasm.py.
+item,unit,genasm_28nm,genasm_16nm_hp,ours_over_genasm_hp,genasm_16nm_lp,ours_over_genasm_lp,ours_16nm,ours_source,note
+area: DC logic (GenASM-DC 64 PEs; ours DC array + dc_ctrl),mm2,0.049,0.02506,0.775,0.02506,0.775,0.01942,chip_area.csv dc_array + dc_ctrl,
+area: DC-SRAM 8 KB,mm2,0.013,0.006648,7.16,0.006648,7.16,0.04757,chip_area.csv dc_sram,8 TS6 1 KB macros take 0.0465 mm2; GenASM used an SRAM compiler
+area: DC logic + DC-SRAM (the accelerator),mm2,0.062,0.03171,2.11,0.03171,2.11,0.06699,chip_area.csv accelerator,
+"power: DC logic, S70 workload",mW,33,9.784,2.91,7.827,3.64,28.5,power_workloads.csv dc_array + dc_ctrl,ours at 32.8 % array utilization; GenASM's from their model
+"power: DC-SRAM, S70 workload",mW,9,2.668,0.949,2.135,1.19,2.532,power_workloads.csv dc_sram,
+"power: accelerator, S70 workload",mW,42,12.45,2.49,9.962,3.12,31.03,power_workloads.csv dc_array + dc_ctrl + dc_sram,
+"power: DC logic, L80 workload",mW,33,9.784,2.95,7.827,3.69,28.87,power_workloads.csv dc_array + dc_ctrl,ours at 33.5 % array utilization; GenASM's from their model
+"power: DC-SRAM, L80 workload",mW,9,2.668,0.949,2.135,1.19,2.531,power_workloads.csv dc_sram,
+"power: accelerator, L80 workload",mW,42,12.45,2.52,9.962,3.15,31.4,power_workloads.csv dc_array + dc_ctrl + dc_sram,
+"power: DC logic, T16K workload",mW,33,9.784,2.94,7.827,3.68,28.77,power_workloads.csv dc_array + dc_ctrl,ours at 38.4 % array utilization; GenASM's from their model
+"power: DC-SRAM, T16K workload",mW,9,2.668,0.982,2.135,1.23,2.619,power_workloads.csv dc_sram,
+"power: accelerator, T16K workload",mW,42,12.45,2.52,9.962,3.15,31.39,power_workloads.csv dc_array + dc_ctrl + dc_sram,
+"power: accelerator, record (m1_pll)",mW,42,12.45,2.49,9.962,3.11,30.97,chip_power.csv dc_array + dc_ctrl + dc_sram,
+"energy per busy DC cycle, S70 (measured, includes the idle cycles' energy)",pJ,42,12.45,7.61,9.962,9.51,94.73,power_workloads.csv dc_energy_per_busy_cycle_pj,"GenASM: 42 mW at 1 GHz = 42 pJ per cycle, array busy every cycle"
+energy per DC cycle at full utilization (estimate),pJ,42,12.45,2.84,9.962,3.54,35.31,power_workloads.csv: S70 and T16K extrapolated linearly in utilization to 100 %,"31.03 mW at 32.8 %, 31.39 mW at 38.4 %: 0.064 mW per point"
+"DC cycles per task, S70 (m = 64, k = 6)",cycles,6.562,6.562,21.5,6.562,21.5,141,workloads.csv dc_cycles_per_task,"GenASM: m(m+k)k/(P w), section 10.5, no windows"
+"DC energy per task at the array rate, S70",pJ,275.6,81.72,60.9,65.38,76.1,4978,full-utilization estimate x DC cycles per task,GenASM: 42 pJ per cycle x its model's cycles
+"DC cycles per task, L80 (m = 64, k = 16)",cycles,20,20,7.55,20,7.55,151,workloads.csv dc_cycles_per_task,"GenASM: m(m+k)k/(P w), section 10.5, no windows"
+"DC energy per task at the array rate, L80",pJ,840,249,21.4,199.2,26.8,5331,full-utilization estimate x DC cycles per task,GenASM: 42 pJ per cycle x its model's cycles
