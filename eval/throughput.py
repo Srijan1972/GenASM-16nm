@@ -22,10 +22,15 @@ Writes into --results:
   throughput_sweep.csv  m = 64, text lengths 64 to 16384
   throughput_check.csv  (with --check-pairs) the model on the pairs of a test against the time the
                         test measured, in PLL and in bypass mode
-Areas come from chip_area.csv and the power of record from chip_power.csv (make results). If
-power_workloads.csv exists (M3 L3-2: columns workload, total_mw, source), each workload uses its
-own power instead. If workloads.csv exists (L3-2: columns workload, tasks, measured_ns_per_task), the
-RTL measurement of each workload is set beside the model in throughput.csv.
+Areas come from chip_area.csv and the power of record from chip_power.csv (make results). Two
+files of M3 task L3-2 are used when they exist (lines starting with '#' are comments):
+  workloads.csv        the RTL measurement of verif/chip/m1_power (eval/workloads_csv.py): tasks,
+                       window_ns, ns_per_task, steady_ns_per_task, dc_cycles_per_task, utilization.
+                       The model's steady state is checked against steady_ns_per_task, and the
+                       figures of merit use the measured rate, tasks / window.
+  power_workloads.csv  Voltus with each workload's gate-level activity (eval/power_workloads_csv.py):
+                       total_mw, window_ns, tasks. Energy per task is total_mw x window / tasks
+                       (D-015); without it, the power of record is used and labelled as such.
 """
 
 import argparse
@@ -92,10 +97,26 @@ def pipeline(tasks, core_ns, stream_ns=STREAM_NS, width_bits=8):
 
 
 def read_csv(path):
+    """Rows of a CSV; blank lines and lines starting with '#' (comments) are skipped."""
     if not os.path.isfile(path):
         return []
     with open(path, newline="") as f:
-        return list(csv.DictReader(f))
+        return list(csv.DictReader(l for l in f if l.strip() and not l.startswith("#")))
+
+
+def csv_comments(path):
+    if not os.path.isfile(path):
+        return []
+    with open(path) as f:
+        return [l[1:].strip() for l in f if l.startswith("#")]
+
+
+def num(r, *cols):
+    """The first of cols that the row has, as a float, or None."""
+    for c in cols:
+        if r.get(c) not in (None, ""):
+            return float(r[c])
+    return None
 
 
 def pick(rows, key, name, col):
@@ -128,6 +149,10 @@ def main():
     p_acc = sum(pick(power, "block", b, "power_mw") for b in ("dc_array", "dc_ctrl", "dc_sram"))
 
     # ------------------------------------------------------------ workloads
+    # Model columns first; then the RTL measurement (workloads.csv) and the figures of merit, which
+    # use the measured rate and the workload's own power when L3-2's files are there.
+    p_comment = next((c for c in csv_comments(os.path.join(a.results, "power_workloads.csv"))
+                      if "clone" in c or "netlist" in c), "")
     rows = []
     for name, m, n, k in WORKLOADS:
         lc, dcc = load_cycles(m, n), dc_cycles(n)
@@ -137,36 +162,60 @@ def main():
         core = 1e9 / t_dc
         lc16 = load_cycles(m, n, 16)
         chip16 = 1e9 / (pipeline([(m, n)] * 1000, CORE_NS, width_bits=16) / 1000)
-        p, p_src = p_rec, "record: results/m1, m1_pll workload, not this one"
-        for r in wpower:
-            if r.get("workload") == name and r.get("total_mw"):
-                p, p_src = float(r["total_mw"]), r.get("source", "power_workloads.csv")
-        e_task_nj = p * 1e-3 / chip * 1e9
-        meas = ""
-        for r in wmeas:
-            if r.get("workload") == name and r.get("measured_ns_per_task"):
-                meas = float(r["measured_ns_per_task"])
-        rows.append([
-            name, m, n, k, lc, g(t_load), dcc, g(t_dc), "stream" if t_load > t_dc else "array",
-            g(chip), g(core), g(chip * n / 1e6), g(t_dc / max(period, t_dc) * 100, 3),
-            g(chip / a_acc), g(chip / a_core), g(core / a_acc),
-            g(p), p_src, g(e_task_nj), g(chip / (p * 1e-3)),
-            lc16, g(chip16), "stream" if lc16 * STREAM_NS > t_dc else "array",
-            g(genasm_unwindowed(m, k)), g(genasm_windowed(m, k)),
-            g(period), g(meas) if meas != "" else "",
-            g((meas / period - 1) * 100, 3) if meas != "" else "",
-        ])
-    head = ["workload", "m", "n", "k", "load_stream_cycles", "load_ns", "dc_core_cycles", "dc_ns", "bound",
-            "chip_tasks_per_s", "core_tasks_per_s", "chip_text_mbases_per_s", "array_busy_pct",
-            "chip_tasks_per_s_per_mm2_accelerator", "chip_tasks_per_s_per_mm2_core",
-            "core_tasks_per_s_per_mm2_accelerator",
-            "power_mw", "power_source", "energy_per_task_nj", "chip_tasks_per_joule",
-            "load_stream_cycles_16bit", "chip_tasks_per_s_16bit", "bound_16bit",
-            "genasm_dc_cycles_unwindowed_model", "genasm_dc_cycles_windowed_model",
-            "model_ns_per_task", "measured_ns_per_task", "measured_over_model_pct"]
+
+        wm = next((r for r in wmeas if r.get("workload") == name), {})
+        m_tasks = num(wm, "tasks")
+        m_ns = num(wm, "ns_per_task")                               # window / tasks
+        m_steady = num(wm, "steady_ns_per_task", "measured_ns_per_task")
+        m_dcc = num(wm, "dc_cycles_per_task")
+        m_util = num(wm, "utilization")
+
+        wp = next((r for r in wpower if r.get("workload") == name and r.get("total_mw")), None)
+        if wp:
+            p = float(wp["total_mw"])
+            p_src = wp.get("source") or "power_workloads.csv (L3-2): " + p_comment
+        else:
+            p, p_src = p_rec, "record: results/m1, m1_pll workload, not this one"
+        if wp and num(wp, "window_ns") and num(wp, "tasks"):
+            e_ns = num(wp, "window_ns") / num(wp, "tasks")
+            e_basis = "power x gate-level window / tasks (power_workloads.csv)"
+        elif m_ns:
+            e_ns, e_basis = m_ns, "power x RTL window / tasks (workloads.csv)"
+        else:
+            e_ns, e_basis = period, "power x model period"
+        e_task_nj = p * e_ns * 1e-3                                # mW x ns = pJ, so pJ / 1000 = nJ
+
+        rate, basis = (1e9 / m_ns, "measured: tasks / RTL window") if m_ns else (chip, "model")
+        rows.append({
+            "workload": name, "m": m, "n": n, "k": k,
+            "load_stream_cycles": lc, "load_ns": g(t_load), "dc_core_cycles": dcc, "dc_ns": g(t_dc),
+            "bound": "stream" if t_load > t_dc else "array",
+            "chip_tasks_per_s": g(chip), "core_tasks_per_s": g(core),
+            "chip_text_mbases_per_s": g(chip * n / 1e6),
+            "array_busy_pct": g(t_dc / max(period, t_dc) * 100, 3),
+            "model_ns_per_task": g(period),
+            "measured_tasks": "" if m_tasks is None else int(m_tasks),
+            "measured_ns_per_task": g(m_ns), "measured_chip_tasks_per_s": g(1e9 / m_ns) if m_ns else "",
+            "measured_steady_ns_per_task": g(m_steady),
+            "steady_over_model_pct": g((m_steady / period - 1) * 100, 2) if m_steady else "",
+            "measured_dc_cycles_per_task": g(m_dcc),
+            "measured_core_tasks_per_s": g(1e9 / (m_dcc * CORE_NS)) if m_dcc else "",
+            "measured_array_busy_pct": g(m_util * 100, 3) if m_util is not None else "",
+            "fom_rate_basis": basis, "fom_chip_tasks_per_s": g(rate),
+            "chip_tasks_per_s_per_mm2_accelerator": g(rate / a_acc),
+            "chip_tasks_per_s_per_mm2_core": g(rate / a_core),
+            "core_tasks_per_s_per_mm2_accelerator": g(core / a_acc),
+            "power_mw": g(p), "power_source": p_src,
+            "energy_basis": e_basis, "energy_per_task_nj": g(e_task_nj),
+            "chip_tasks_per_joule": g(1e9 / e_task_nj),
+            "load_stream_cycles_16bit": lc16, "chip_tasks_per_s_16bit": g(chip16),
+            "bound_16bit": "stream" if lc16 * STREAM_NS > t_dc else "array",
+            "genasm_dc_cycles_unwindowed_model": g(genasm_unwindowed(m, k)),
+            "genasm_dc_cycles_windowed_model": g(genasm_windowed(m, k)),
+        })
     with open(os.path.join(a.results, "throughput.csv"), "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(head)
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
         w.writerows(rows)
 
     # ------------------------------------------------------------ sweep over text length
@@ -230,8 +279,11 @@ def main():
     print(f"[throughput] areas: accelerator {a_acc:.4f} mm², core {a_core:.4f} mm²; "
           f"power of record {p_rec:.2f} mW (accelerator blocks {p_acc:.2f} mW)")
     for r in rows:
-        print(f"[throughput] {r[0]}: chip {r[9]} tasks/s ({r[8]}-bound), core {r[10]} tasks/s, "
-              f"{r[18]} nJ/task, 16-bit {r[21]} tasks/s")
+        meas = (f"measured {r['measured_chip_tasks_per_s']} (steady state {r['steady_over_model_pct']} % over "
+                f"the model), " if r["measured_ns_per_task"] else "")
+        print(f"[throughput] {r['workload']}: model {r['chip_tasks_per_s']} tasks/s ({r['bound']}-bound), {meas}"
+              f"core {r['core_tasks_per_s']}, {r['energy_per_task_nj']} nJ/task at {r['power_mw']} mW, "
+              f"16-bit {r['chip_tasks_per_s_16bit']}")
 
 
 if __name__ == "__main__":
