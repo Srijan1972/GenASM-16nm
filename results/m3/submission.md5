@@ -1,0 +1,21 @@
+# M3 (E3-3): the layout files submitted to the course, all from the M1 run of record (results/m1/summary.md:
+# commit d65b623, fresh clone ~/ASOC/Project/GenASM-16nm of sg9109 on ecs04, 2026-12-14). The M3 tag changes nothing
+# the layout depends on (D-015), so these are also the m3 layout.
+#
+# genasm_top.filled.gds.gz: GDSII written from the flow's filled OASIS (results/m1/genasm_top.gds.md5) by
+#   ~/ASOC/Project/submission/gds_export/run_gds_export.sh (calibredrv), 2026-12-14, in sg9109's clone genasm-n16
+#   (output runs/submit_m1). Read back: top cell genasm_top, 1285 cells, 131 layers, units 0.001, as the OASIS.
+#   On this GDS itself: Calibre DRC 0 results in 2299 checks, antenna 0 results in 48 checks, none waived;
+#   LVS against genasm_top.lvs.v CORRECT, ERC 0 results, with LVS BOX TS6N16ADFPCLLLVTA128X64M4FWSHOD added to
+#   the Lab runset's 1383 boxed cells (without that box: INCORRECT, the 8 SRAM instances do not match).
+# genasm_top.lvs.v: the LVS netlist Innovus wrote for the layout (runs/m1/pnr/genasm_top/outputs/ of the run).
+#
+# Not in git: both contain or describe merged TSMC layout. Check on the server:
+#   md5sum -c results/m3/submission.md5
+# After the copy into /projects/ece9433fa26/dropbox/sg9109/ (E3-3 step 5), add the dropbox lines.
+eb22ea0376f5776af17a785af8580f4f  /home/sg9109/ASOC/Project/submission/genasm_top.filled.gds.gz
+b55c740551ae3b0e230774511060b264  /home/sg9109/ASOC/Project/submission/genasm_top.lvs.v
+eb22ea0376f5776af17a785af8580f4f  /home/sg9109/ASOC/Project/genasm-n16/runs/submit_m1/genasm_top.filled.gds.gz
+b55c740551ae3b0e230774511060b264  /home/sg9109/ASOC/Project/genasm-n16/runs/submit_m1/genasm_top.lvs.v
+b55c740551ae3b0e230774511060b264  /home/sg9109/ASOC/Project/GenASM-16nm/runs/m1/pnr/genasm_top/outputs/genasm_top.lvs.v
+9f5771c696e960248cf2b8a402b3fadd  /home/sg9109/ASOC/Project/GenASM-16nm/runs/m1/fill/genasm_top/outputs/genasm_top.filled.oas.gz

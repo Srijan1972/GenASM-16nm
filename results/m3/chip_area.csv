@@ -1,0 +1,20 @@
+block,area_um2,cells,source
+die,2838793.236,,"1685.520 x 1684.224 um, fill/reports/summary.rpt boundary polygon"
+core,1656182.661,,"1285.920 x 1287.936 um, pnr summary core_box"
+cells_total,249840.898,49115,area.rpt genasm_top
+dc_array,17058.626,37493,area.rpt u_genasm_core/u_dc_array
+dc_ctrl,2364.526,5800,area.rpt u_genasm_core/u_dc_ctrl
+dc_sram,47566.637,1668,area.rpt u_genasm_core/u_dc_sram
+stream_rx,480.868,917,area.rpt u_genasm_core/u_stream_rx
+stream_tx,287.868,473,area.rpt u_genasm_core/u_stream_tx
+spi,431.931,767,area.rpt u_genasm_core/u_spi
+core_other,854.322,,area.rpt u_genasm_core less the blocks above
+clk_rst_gen,129613.116,30,area.rpt u_clk_rst_gen (includes the PLL macro)
+signal_pads,51169.322,31,area.rpt u_pad_* (31 instances)
+top_other,10.416,,area.rpt total less its direct children
+macro:N16ADFP_PLL,129600.000,1,"1 x 360.000 x 360.000 um, pnr summary macro boxes"
+macro:TS6N16ADFPCLLLVTA128X64M4FWSHOD,46545.596,8,"8 x 28.387 x 204.960 um, pnr summary macro boxes"
+accelerator,66989.789,,dc_array + dc_ctrl + dc_sram (D-015)
+accelerator_logic,19423.152,,dc_array + dc_ctrl
+dc_sram_macros,46545.596,8,the TS* macros' boxes
+dc_sram_logic,1021.041,,"dc_sram less its macros (registers, muxes)"

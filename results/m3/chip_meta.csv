@@ -1,0 +1,8 @@
+key,value
+design,genasm_top
+src_runs,/home/sg9109/ASOC/Project/GenASM-16nm/runs/m1
+src_clone,/home/sg9109/ASOC/Project/GenASM-16nm
+src_clone_head_at_collection,3e32a19
+collected,2026-12-15 01:02:25
+collected_on,ecs04.poly.edu
+missing,

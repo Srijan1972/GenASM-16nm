@@ -1,0 +1,6 @@
+mode,tasks,mean_load_ns,mean_dc_ns,model_ns_per_task,measured_ns_per_task,measured_over_model_pct
+PLL,845,407.5,162.9,418.2,440.4,5.3
+bypass,845,5163,6514,6971,7587,8.84
+
+# pairs: runs/m0/sim/m1_dc_regress/filter_m1.tsv runs/m0/sim/m1_dc_regress/window_m1.tsv
+# log: runs/m0/sim/m1_dc_regress/xrun.log
