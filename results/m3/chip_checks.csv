@@ -1,0 +1,77 @@
+stage,status,check,detail
+syn,PASS,netlist_written,outputs/genasm_top.v
+syn,PASS,no_latches,0 instances
+syn,PASS,no_unresolved,0 instances
+syn,PASS,kept_u_clk_mux,u_clk_rst_gen/u_clk_mux present after mapping
+syn,PASS,setup_timing,worst setup slack 286.4 ps over 3 views
+pnr,PASS,first_row_flipped,"lowest row orientation r0, expected r0"
+pnr,PASS,row_count_even,2236 rows
+pnr,PASS,io_pads_placed,36 pads and 4 corners; misplaced:
+pnr,PASS,io_corner_fillers,"one PFILLER10080 against each corner in the left and right columns, turned so the same cell edge faces every corner; misplaced:"
+pnr,PASS,io_fillers,1163 pad filler cells
+pnr,PASS,endcaps,22314 boundary cells
+pnr,PASS,well_taps,53856 tap cells
+pnr,PASS,bumps_created,"98 bumps, 98 expected"
+pnr,PASS,bump_positions,98 bump centres checked; off:
+pnr,PASS,ap_routes,34 nets routed from bumps to pads on AP; without a wire:
+pnr,PASS,pll_bumps,4 PLL supply bumps where TECH(pll_pg_bumps) puts them relative to the PLL; missing:
+pnr,PASS,pll_island_AVDD,28 mesh wires inside 242.370 222.372 362.520 305.622 now on AVDD
+pnr,PASS,pll_island_DVDD,32 mesh wires inside 242.370 415.872 362.520 521.622 now on DVDD
+pnr,PASS,pll_via_swap,"generated vias on the PLL supply pins replaced: VIAGEN78_1 x1 -> VIA78_4cut, VIAGEN78_2 x27 -> VIA78_4cut, VIAGEN89_1 x1 -> VIA89_4cut, VIAGEN89_2 x27 -> VIA89_4cut; still generated:"
+pnr,PASS,pg_connectivity,"0 real problems; ignored: 111040 well-layer reports, 1188 power stripe ends, 0 pad-ring supply pins (reports/power/pg_connectivity.rpt.real lists the real ones)"
+pnr,PASS,all_placed,0 unplaced instances
+pnr,PASS,drc,0 violations (reports/finish/drc.rpt)
+pnr,PASS,connectivity,"0 real problems; ignored: 6453 well-layer reports, 1188 power stripe ends, 0 pad-ring supply pins (reports/finish/connectivity.rpt.real lists the real ones)"
+pnr,PASS,all_placed,0 unplaced instances
+pnr,PASS,pnr_setup_func_setup_ssm40,worst slack 0.063
+pnr,PASS,pnr_setup_func_setup_ss125,worst slack 0.024
+pnr,PASS,pnr_setup_bypass_setup_ssm40,worst slack 0.577
+pnr,PASS,pnr_hold_func_hold_ff125,worst slack 0.014
+pnr,PASS,pnr_hold_func_hold_ffm40,worst slack 0.010
+pnr,PASS,pnr_hold_bypass_hold_ff125,worst slack 0.010
+pnr,PASS,pnr_hold_bypass_hold_ffm40,worst slack 0.008
+pnr,PASS,netlist_written,outputs/genasm_top.v
+pnr,PASS,def_written,outputs/genasm_top.def.gz
+pnr,PASS,gds_written,"outputs/genasm_top.gds.gz, 1000 units per micron (LEF database: 2000)"
+lec,PASS,rtl2syn,"LEC rtl2syn: PASS (2 compare(s): 10207 equivalent points, 82 equivalent modules; 0 non-equivalent, 0 aborted, 0 uncompared)"
+lec,PASS,syn2route,"LEC syn2route: PASS (1 compare(s): 10207 equivalent points; 0 non-equivalent, 0 aborted, 0 uncompared)"
+rc,PASS,spef_rc_worst_m40,outputs/genasm_top.rc_worst_m40.spef.gz
+rc,PASS,spef_rc_worst_125,outputs/genasm_top.rc_worst_125.spef.gz
+rc,PASS,spef_rc_best_125,outputs/genasm_top.rc_best_125.spef.gz
+rc,PASS,spef_rc_best_m40,outputs/genasm_top.rc_best_m40.spef.gz
+rc,PASS,spef_rc_worst_25,outputs/genasm_top.rc_worst_25.spef.gz
+sta,PASS,sta_setup_func_setup_ssm40,worst slack 0.074
+sta,PASS,sta_setup_func_setup_ss125,worst slack 0.044
+sta,PASS,sta_setup_bypass_setup_ssm40,worst slack 0.581
+sta,PASS,sta_setup_bypass_setup_ss125,worst slack 0.558
+sta,PASS,sta_hold_func_hold_ff125,worst slack 0.014
+sta,PASS,sta_hold_func_hold_ffm40,worst slack 0.011
+sta,PASS,sta_hold_bypass_hold_ff125,worst slack 0.008
+sta,PASS,sta_hold_bypass_hold_ffm40,worst slack 0.007
+sta,PASS,sta_max_transition,0 violations
+sta,PASS,sta_max_capacitance,0 violations
+sta,PASS,sta_max_fanout,0 violations
+sta,PASS,unconstrained_endpoints,0 unexpected of 683 unconstrained endpoint pins (5328 in all views); the rest are listed in CFG(unconstrained_ok) (reports/unconstrained_unexpected.rpt)
+sta,PASS,sdf_func_setup_ssm40,outputs/genasm_top.func_setup_ssm40.sdf.gz
+sta,PASS,sdf_func_hold_ff125,outputs/genasm_top.func_hold_ff125.sdf.gz
+sta,PASS,sdf_bypass_setup_ssm40,outputs/genasm_top.bypass_setup_ssm40.sdf.gz
+sta,PASS,sdf_bypass_hold_ff125,outputs/genasm_top.bypass_hold_ff125.sdf.gz
+fill,PASS,merged_layout,outputs/genasm_top.merged.oas.gz
+fill,PASS,dummy_feol,outputs/genasm_top.dummy_feol.oas.gz
+fill,PASS,dummy_beol,outputs/genasm_top.dummy_beol.oas.gz
+fill,PASS,corner_fill_checked,logs/fill_seam.log
+fill,PASS,filled_layout,outputs/genasm_top.filled.oas.gz
+drc,PASS,drc_clean,"0 results in 0 rule checks, 0 waived, 2299 checks run"
+drc,PASS,antenna_clean,"0 results in 0 rule checks, 0 waived, 48 checks run"
+lvs,PASS,lvs_correct,verdict CORRECT in reports/lvs.rep
+gls,PASS,gls,"GLS setup_ssm40 m1_smoke: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS setup_ssm40 m1_dc_regress: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS setup_ssm40 m1_pll: PASS (0 timing violations in operation, 0 while reset was asserted; activity recorded; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS setup_ssm40 m1_reset: PASS (0 timing violations in operation, 19749 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS hold_ff125 m1_smoke: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS hold_ff125 m1_dc_regress: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS hold_ff125 m1_pll: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,PASS,gls,"GLS hold_ff125 m1_reset: PASS (0 timing violations in operation, 0 while reset was asserted; 22 synchronizer flop(s) without timing checks)"
+gls,INFO,gls,"GLS activity: runs/m1/gls/genasm_top/outputs/activity.saif, scope tb/h/dut"
+gls,PASS,gls,GLS RESULT: PASS (genasm_top)
+power,PASS,power_report,"reports/power.rpt, total 34.87116601 mW against the 312 mW budget"

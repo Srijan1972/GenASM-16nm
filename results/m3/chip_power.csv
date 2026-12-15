@@ -1,0 +1,14 @@
+block,power_mw,share_pct,view,activity,source
+total,34.8712,100.0,func_typ_tt25,activity.saif scope tb/h/dut,power/reports/summary.rpt
+internal,28.0197,80.4,func_typ_tt25,activity.saif scope tb/h/dut,power/reports/power.rpt
+switching,6.2040,17.8,func_typ_tt25,activity.saif scope tb/h/dut,power/reports/power.rpt
+leakage,0.6474,1.9,func_typ_tt25,activity.saif scope tb/h/dut,power/reports/power.rpt
+dc_array,25.3,72.6,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+dc_ctrl,3.113,8.9,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+dc_sram,2.561,7.3,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+stream_rx,0.4268,1.2,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+stream_tx,0.388,1.1,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+spi,0.2532,0.7,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+pll,0.01002,0.0,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 1 of 1 instances"
+pads,0.6908,2.0,func_typ_tt25,activity.saif scope tb/h/dut,"power summary, 31 of 31 instances"
+rest,2.1283,6.1,func_typ_tt25,activity.saif scope tb/h/dut,"total less the blocks above (clock tree, top-level cells, other core logic)"

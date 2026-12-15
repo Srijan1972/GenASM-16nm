@@ -1,0 +1,13 @@
+stage,check,mode,view,lib_corner,rc_corner,worst_slack_ns,status
+sta,setup,func,setup_ssm40,ss0p72vm40c,cworst,0.074,PASS
+sta,setup,func,setup_ss125,ss0p72v125c,cworst,0.044,PASS
+sta,setup,bypass,setup_ssm40,ss0p72vm40c,cworst,0.581,PASS
+sta,setup,bypass,setup_ss125,ss0p72v125c,cworst,0.558,PASS
+sta,hold,func,hold_ff125,ff0p88v125c,cbest,0.014,PASS
+sta,hold,func,hold_ffm40,ff0p88vm40c,cbest,0.011,PASS
+sta,hold,bypass,hold_ff125,ff0p88v125c,cbest,0.008,PASS
+sta,hold,bypass,hold_ffm40,ff0p88vm40c,cbest,0.007,PASS
+sta,max_transition,,all,,,0 violations,PASS
+sta,max_capacitance,,all,,,0 violations,PASS
+sta,max_fanout,,all,,,0 violations,PASS
+syn,setup,,3 setup views,,,0.2864,PASS
