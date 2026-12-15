@@ -25,7 +25,7 @@ a real filter. The chip runs 500 tasks of \code{S70} and of \code{L80} and 10 of
 runs 10{,}000, 10{,}000 and 100, of which the chip's are the first (\code{workloads.csv},
 \code{edlib.csv}).
 
-\begin{table}[h]
+\begin{table}[tb]
   \caption{Workloads (D-015), in FILTER mode.}
   \label{tab:workloads}
   \small
@@ -53,14 +53,60 @@ measured time divided by the number of tasks. GenASM's 28\,nm numbers are scaled
 \label{sec:area}
 % H3-2 (Haseeb): results/m3/chip_area.csv, compare_genasm.csv. Logic and SRAM separately; instantiated
 % and used bits (8 KB, all used); macro granularity; pads and PLL listed, not compared.
-\pending{H3-2: Haseeb}
+Figure~\ref{fig:area} breaks down the cell area after routing (\code{chip\_area.csv}). The
+accelerator, the DC array, controller and DC-SRAM of D-015, takes 66{,}990\umsq{} (0.067\mmsq{}) of
+the chip's 249{,}841\umsq{} of cells. The PLL macro alone is about twice that, and the 31 signal pads
+three quarters of it; we list them but do not compare them, since GenASM's table has no I/O. Within the
+accelerator the SRAM dominates: the eight TS6 macros take 46{,}546\umsq{}, 70\,\% of it, and the
+logic 19{,}423\umsq{}. The DC-SRAM instantiates $8 \times 128 \times 64$ bits, 8\,KB, and uses all of
+them: two task slots of 16{,}384 bases at 2 bits each. Each 1\,KB macro measures 28.4 $\times$
+205\um{}. The PDK has fixed macros and no memory compiler, so the 8\,KB cannot be built as fewer,
+denser arrays.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\textwidth]{figures/area}
+  \caption{Cell area per block after routing (\code{chip\_area.csv}, \code{eval/plots.py}).}
+  \label{fig:area}
+\end{figure}
 
 \subsection{Frequency}
 \label{sec:fmax}
-% H3-1 (Haseeb): results/m3/fmax.csv, chip_timing.csv, chip_paths.csv. Known now: the 50 worst setup
-% paths in both func views are full-cycle clk_pll paths from stream_rx state_q[2] to the dc_ctrl
-% bitmask flops; T - WNS gives 1.046 GHz (ss0p72v125c) and 1.080 GHz (ss0p72vm40c).
-\pending{H3-1: Haseeb}
+% H3-1 (Haseeb): results/m3/fmax.csv, fmax_runs.csv (make fmax on the run of record), chip_timing.csv,
+% chip_paths.csv.
+We report the core clock: the stream clock stays at 100\,MHz, the limit of the general-purpose pads.
+The sign-off slack gives a first estimate, $1/(T - \mathit{WNS})$ with $T = 1$\,ns: 1.046\,GHz at the
+hot slow corner and 1.080\,GHz at the cold one. That holds only for paths whose required time moves
+with the period. The 50 worst paths of both views are full-cycle paths of the PLL clock, from the
+stream parser's state to the controller's pattern-mask flip-flops (\code{chip\_paths.csv}), but the
+clock-domain crossings carry limits of one core period written as fixed numbers, and the SRAM macros
+have a minimum clock period. We therefore reran Tempus on the routed netlist and parasitics of
+record with the PLL clock, and every limit derived from it, set to periods from 1.000 down to
+0.925\,ns (\code{make fmax}, \code{fmax.csv}).
+
+\begin{table}[tb]
+  \caption{Highest closed core clock per slow corner (\code{fmax.csv}, \code{fmax\_runs.csv}).}
+  \label{tab:fmax}
+  \small
+  \begin{tabular}{@{}lrrrl@{}}
+    \toprule
+    Setup corner & Slack, 1\,GHz & Estimate & Closed by STA & Fails next \\
+    \midrule
+    ss, 125\,\textdegree{}C  & +0.044\,ns & 1.046\,GHz & 1.046\,GHz & setup, 0.955\,ns \\
+    ss, $-40$\,\textdegree{}C & +0.074\,ns & 1.080\,GHz & 1.055\,GHz & SRAM period, 0.947\,ns \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:fmax} gives the result. At the hot corner the slack moves exactly with the period,
+including the crossings' limits, and the chip closes 1.046\,GHz, as estimated. At the cold corner the
+logic would close 1.080\,GHz, but below 0.948\,ns the SRAM macros fail the minimum period of their
+write clock, one macro at 0.947\,ns and all eight at 0.930\,ns. The macros, not the logic, set the
+limit there: 1.055\,GHz, with 22\,ps of setup slack left. Pulse widths pass at
+every period tried, and hold does not depend on the period. With its 25\,MHz reference the PLL steps
+in 25\,MHz, so the highest setting that closes at both corners is 1.025\,GHz. The proposal's 500\,MHz
+floor is met with a wide margin, and the frequency of record stays 1\,GHz, the one at which the
+gate-level simulations ran.
 
 \subsection{Power and energy}
 \label{sec:power}
@@ -71,7 +117,31 @@ measured time divided by the number of tasks. GenASM's 28\,nm numbers are scaled
 % 1,510 nJ; DC energy per busy cycle 94.7, 93.7, 81.8 pJ. The power does not follow the utilization
 % (33 to 38 % busy): do not scale it by 1/utilization. 80 % is internal power; the routed netlist
 % has no clock-gating cell (Section 10). The PLL's library reports 0.01 mW.
-\pending{H3-2, L3-2: Haseeb, Lixuan}
+Figure~\ref{fig:power} gives the power at the typical corner (0.8\,V, 25\,\textdegree{}C) with
+the switching activity of gate-level simulation. The number of record, 34.87\,mW, comes from the
+at-speed test of M1: 188 tasks back to back (\code{chip\_power.csv}). The three workloads, recorded
+on a netlist from the same RTL and flow with the same worst slacks, draw 35.08, 35.42 and
+35.23\,mW (\code{power\_workloads.csv}). The DC array takes 72\,\% of the total; 80\,\% of the total
+is internal power and 0.65\,mW is leakage.
+
+All four numbers are within 2\,\% of each other, although the array is busy for 33 to 38\,\% of the
+cycles: the chip's power does not follow its work. No clock in the chip is gated, so the idle array
+is clocked like the busy one (Section~\ref{sec:lessons}). Energy per task is therefore set by the
+task rate: 15.1\,nJ for \code{S70}, 16.0\,nJ for \code{L80} and 1{,}510\,nJ for \code{T16K}. The DC
+blocks spend 94.7\,pJ per busy DC cycle on \code{S70}, a figure that includes the idle cycles. From
+\code{S70} and \code{T16K}, which have the same $k$ and differ only in utilization, a linear
+extrapolation gives 35\,mW for the accelerator with the array always busy, or 35\,pJ per DC cycle
+(\code{compare\_genasm.csv}). Two limits: the PLL's library model reports 0.01\,mW, so the PLL is in
+effect missing from these numbers; and a vectorless estimate on an earlier netlist gave 92.6\,mW,
+which is not of record but shows how much the activity matters.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\textwidth]{figures/power}
+  \caption{Power per block at \code{func\_typ\_tt25} with gate-level activity: the activity of record
+    and the three workloads (\code{chip\_power.csv}, \code{power\_workloads.csv}).}
+  \label{fig:power}
+\end{figure}
 
 \subsection{Throughput and figures of merit}
 \label{sec:throughput}
@@ -142,7 +212,53 @@ criterion for the aligner. Section~\ref{sec:lessons} lists what would close the 
 % H3-2 (Haseeb): results/m3/compare_genasm.csv. GenASM's Table 1 rows GenASM-DC (0.049 mm2, 33 mW)
 % and DC-SRAM (0.013 mm2, 9 mW) at 28 nm, scaled; ours: DC array + dc_ctrl 0.0194 mm2, 28.4 mW;
 % DC-SRAM 0.0476 mm2, 2.56 mW (results/m3/summary.md). Energy per busy DC cycle.
-\pending{H3-2: Haseeb}
+GenASM's Table 1 gives its DC array and DC-SRAM at 28\,nm and 1\,GHz~\cite{senolcali2020genasm}.
+We scale them to 16\,nm with Stillmaker and Baas~\cite{stillmaker2017scaling}
+(\code{compare\_genasm.csv}, \code{eval/compare\_genasm.py}). Their tables have a 16\,nm node but no
+28\,nm one, so we interpolate between 32 and 20\,nm, linearly in the logarithms. Area scales by
+1/1.96, with the method of their Table~4. Energy per operation scales by 0.30 with their
+high-performance device models and by 0.24 with their low-power ones, each node at its nominal supply
+and ours at 0.8\,V. Both designs run at 1\,GHz, so power scales the same way.
+
+\begin{table}[tb]
+  \caption{Ours against GenASM's Table 1 scaled to 16\,nm, with high-performance (HP) and low-power
+    (LP) device scaling (\code{compare\_genasm.csv}). Our power is that of the \code{S70} workload.}
+  \label{tab:genasm}
+  \small
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    & GenASM & GenASM, 16\,nm & Ours & Ours / GenASM \\
+    & 28\,nm & HP / LP & 16\,nm & HP / LP \\
+    \midrule
+    Area, DC logic (\mmsq{})        & 0.049 & 0.0251 & 0.0194 & 0.78 \\
+    Area, DC-SRAM 8\,KB (\mmsq{})   & 0.013 & 0.0066 & 0.0476 & 7.2 \\
+    Area, accelerator (\mmsq{})     & 0.062 & 0.0317 & 0.0670 & 2.1 \\
+    Power, accelerator (mW)         & 42    & 12.5 / 9.96 & 31.0 & 2.5 / 3.1 \\
+    Energy per DC cycle, full use (pJ) & 42 & 12.5 / 9.96 & 35 (est.) & 2.8 / 3.5 \\
+    DC cycles per task, \code{S70}  & 6.6   & 6.6    & 141    & 21 \\
+    DC energy per task, \code{S70} (pJ) & 276 & 82 / 65 & 4{,}980 & 61 / 76 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:genasm} and Figure~\ref{fig:compare} give the result. Our DC logic is smaller than
+GenASM's, scaled: 0.78$\times$. GenASM's PEs also write their traceback bitvectors every cycle, a path
+ours do not have. Our SRAM is 7.2$\times$ larger: eight fixed 1\,KB macros, each with its own
+periphery, against a compiled 8\,KB array. The accelerator as a whole is therefore 2.1$\times$
+GenASM's scaled area. Our power is 2.5 to 3.1$\times$ GenASM's scaled power, at a third of full use.
+Ours is measured after routing, with the clock tree and gate-level activity; GenASM's comes from its
+own estimate of the array's activity. Per task the gap is far wider, 61 to 76$\times$ in DC energy on
+\code{S70}, because our array takes 21$\times$ the cycles of GenASM's model
+(Section~\ref{sec:throughput}). The proposal's success criterion, area and power below GenASM's
+scaled figures, is met for the logic area only.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\textwidth]{figures/compare}
+  \caption{Ours divided by GenASM's figures scaled to 16\,nm, on a log scale; 1$\times$ is parity
+    (\code{compare\_genasm.csv}).}
+  \label{fig:compare}
+\end{figure}
 
 \subsection{Comparison with Edlib, and filter accuracy}
 \label{sec:vs-edlib}
@@ -153,7 +269,56 @@ criterion for the aligner. Section~\ref{sec:lessons} lists what would close the 
 % the per-joule comparison (about 650x, Edlib at a TDP share of 5.78 W): do not repeat it, refer to it.
 % Per-core power and area as GenASM did (it took 10.4 W and 32.2 mm2 per Xeon Gold 6126 core); say
 % these are estimates.
-\pending{L3-1: Lixuan}
+We built Edlib~\cite{sosic2017edlib} v1.2.7 with \code{g++ -O3} and ran it in SHW mode with
+each workload's $k$, distance only, on a superset of the chip's pairs (Section~\ref{sec:method}). It
+ran on a Xeon Gold 6338N at 2.2\,GHz: the server \code{ecs05}, because the planned \code{ecs04}, with
+the same processor, could not be reached from that session. Processes were pinned to separate cores
+of one socket, while the shared server carried a load of 5 to 9 (\code{edlib.csv}).
+
+\paragraph{Accuracy.} Edlib's distance equals our model's on all 20{,}573 FILTER pairs. With Edlib as
+ground truth, the filter decision ($\mathit{ed} \le k$) has no false accepts and no false rejects on
+any set. The chip returned the model's result on every task it ran, so on those pairs these are also
+the chip's rates. A pattern of at most 64 bases fits in one window, so our filter computes the exact
+distance and both rates should be 0; GenASM reported 0.02\,\% false accepts at 100
+bases~\cite{senolcali2020genasm}.
+
+\begin{table}[tb]
+  \caption{Tasks per second: Edlib on one socket of a Xeon Gold 6338N, and the chip as measured in
+    simulation (\code{edlib.csv}, \code{workloads.csv}).}
+  \label{tab:edlib}
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & \multicolumn{3}{c}{Edlib, processes} & Chip & Chip / \\
+    \cmidrule(lr){2-4}
+    & 1 & 12 & 32 & & 1 process \\
+    \midrule
+    \code{S70}  & 583\,K  & 6.69\,M & 18.1\,M & 2.32\,M & 4.0$\times$ \\
+    \code{L80}  & 535\,K  & 6.42\,M & 16.9\,M & 2.22\,M & 4.1$\times$ \\
+    \code{T16K} & 47.1\,K & 575\,K  & 1.53\,M & 23.3\,K & 0.50$\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Throughput.} Table~\ref{tab:edlib} and Figure~\ref{fig:throughput} compare the rates. On
+\code{S70} and \code{L80} the chip does 4$\times$ the tasks of one Edlib process, and one socket of 32
+processes does 7.8 and 7.6$\times$ the chip's. On \code{T16K} one Edlib process is twice as fast as
+the chip. Edlib's time hardly grows with the text when $k$ is small: \code{T16K} has 234$\times$ the
+text of \code{S70} and runs 12$\times$ slower. The chip receives every base through its 8-bit stream
+and runs over all of them. A host that cuts the text to the bases that can change the result, as
+\code{S70} assumes, avoids this. Per joule the chip is far ahead, about 650$\times$ on \code{S70},
+with Edlib's power estimated from the processor's TDP (Section~\ref{sec:throughput}). GenASM's own
+comparison with Edlib, 22 to 716$\times$ without traceback, used global alignment of 100\,kb
+texts~\cite{senolcali2020genasm}, a setting outside our chip.
+
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=\textwidth]{figures/throughput}
+  \caption{Tasks per second per workload on a log scale: the chip as measured, the array fed at its
+    own rate (model), and Edlib with 1, 12 and 32 processes (\code{workloads.csv},
+    \code{throughput.csv}, \code{edlib.csv}).}
+  \label{fig:throughput}
+\end{figure}
 
 \subsection{What we did not compare}
 \label{sec:not-compared}

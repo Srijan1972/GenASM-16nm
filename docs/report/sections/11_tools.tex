@@ -1,4 +1,32 @@
-% Section 11, Tools and IP (Haseeb, H3-4). The proposal's Table 1 as it was used: what was used,
-% for what; GACT, Minimap2, Shouji data and PBSIM/Mason not used (D-015).
+% Section 11, Tools and IP (Haseeb, H3-4). Drafted for the team: the proposal's Table 1 as it was used
+% (D-015 for what was not), env/setup.sh and env/pdk.tcl for the tools and IP.
 \section{Tools and IP}
-\pending{H3-4: Haseeb}
+\label{sec:tools}
+Table~\ref{tab:tools} sets the proposal's list of tools, IP and data against what we used.
+
+\begin{table}[tb]
+  \caption{The proposal's tools, IP and data, as used.}
+  \label{tab:tools}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Item & As used \\
+    \midrule
+    TSMC N16 ADFP PDK & standard cells, the TS6 128$\times$64 SRAM macro (8 instances; the PDK has
+      fixed macros, no memory compiler), general-purpose I/O pads, bumps, and the PLL macro \\
+    Cadence Xcelium & RTL simulation, and gate-level simulation with SDF \\
+    Cadence Genus, Innovus & synthesis; place and route, including the pad ring, bumps and
+      redistribution routes \\
+    Cadence Quantus, Tempus, Voltus & extraction (not in the proposal's list); timing sign-off and
+      the highest-frequency runs; power with gate-level activity \\
+    Cadence Conformal & equivalence of RTL, synthesized and routed netlists \\
+    Siemens Calibre & dummy fill, DRC, antenna, LVS, and the GDS export \\
+    GenASM software & the golden model, unmodified, with our dump tools on top \\
+    Edlib & v1.2.7, the CPU baseline and an edit-distance reference \\
+    Darwin GACT RTL, Minimap2 & not used: both are aligners, and our chip has no traceback (D-015) \\
+    Scrooge & not used: it changes the traceback memory, which was not built \\
+    Shouji data, PBSIM, Mason, GRCh38 & not used: their reads are longer than the 64 bases the chip
+      takes. Random read and reference pairs from a seeded generator instead \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

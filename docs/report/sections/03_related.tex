@@ -1,8 +1,28 @@
-% Section 3, Related work (Lixuan, L3-3). The proposal's section 4, plus:
-% - Edlib's SHW (prefix) mode is the function our FILTER task computes (M1.md L1-5); GenASM used NW mode.
-% - Shouji's accuracy metric (false-accept and false-reject rates) and GenASM's numbers against it.
-% - What GenASM reported against Edlib, ASAP, GACT and Minimap2 (results/m3/summary.md, section 9 of
-%   docs/milestones/M3.md), as context for what we did and did not measure.
+% Section 3, Related work (Lixuan, L3-3). Drafted from the proposal's section 4, with Edlib's SHW mode
+% (M1.md L1-5, results/m3/edlib.csv), Shouji's accuracy metric, and GenASM's published comparisons
+% (docs/milestones/M3.md section 9, from the GenASM paper).
 \section{Related Work}
 \label{sec:related}
-\pending{L3-3: Lixuan}
+\paragraph{Software.} Minimap2~\cite{li2018minimap2} and BWA-MEM are the read mappers in common use.
+Both align with dynamic programming on multicore CPUs at tens to hundreds of watts.
+Edlib~\cite{sosic2017edlib} implements Myers' bitvector algorithm~\cite{myers1999bitvector} and is
+the usual reference for edit distance. Its semi-global mode SHW, in which the pattern must match a
+prefix of the text, computes exactly what our chip's FILTER task returns, so we use it both to check
+our model and as the CPU baseline. GenASM compared against Edlib's global mode NW, with traceback, on
+texts of 100\,kb and 1\,Mb~\cite{senolcali2020genasm}.
+
+\paragraph{Accelerators.} Darwin's GACT~\cite{turakhia2018darwin} is a systolic dynamic-programming
+aligner with open RTL, GenAx~\cite{fujiki2018genax} a short-read alignment ASIC, and
+Shouji~\cite{alser2019shouji} an FPGA pre-alignment filter. Commercially, Illumina DRAGEN maps reads on
+FPGAs and NVIDIA Parabricks on GPUs; both are board-level products, not near-memory accelerators.
+GenASM reported 3.7$\times$ the speed of Shouji at 1.7$\times$ less power for 100-base reads with
+$k = 5$, 3.9$\times$ the throughput of GACT at 2.7$\times$ less power, and 116$\times$ the throughput of
+12-thread Minimap2 at 37$\times$ less power~\cite{senolcali2020genasm}. Its follow-up,
+Scrooge~\cite{lindegger2023scrooge}, shrinks the traceback memory but provides only CPU and GPU code.
+
+\paragraph{Filter accuracy.} Shouji defines a filter's accuracy by its false-accept rate (pairs the
+filter passes although their edit distance exceeds $k$) and false-reject rate (pairs it discards
+although they are within $k$), with an exact aligner as ground truth~\cite{alser2019shouji}. GenASM
+reported 0.02\,\% false accepts against Shouji's 4\,\% at 100 bases, and no false
+rejects~\cite{senolcali2020genasm}. We use the same two rates with Edlib as ground truth
+(Section~\ref{sec:vs-edlib}).

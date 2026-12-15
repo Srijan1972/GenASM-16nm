@@ -17,7 +17,9 @@ the busy one. Gating it would let energy per task follow the work.
 \paragraph{Physical design.} The pads and their bumps set the die, not the logic: 31 signal pads
 already need the die the aligner would have used, and cells and macros fill 12\,\% of the core. An SRAM
 macro receives its supply only where a top-level power stripe crosses its pins, so the macro
-positions must follow the stripes. Our floorplan study had no power grid and missed this, and the
+positions must follow the stripes. Above 1\,GHz the logic is not the only limit: at the cold corner the SRAM
+macros' minimum clock period stops the clock before the critical path does
+(Section~\ref{sec:fmax}). Our floorplan study had no power grid and missed this, and the
 aligner's floorplan would have to move its stripes or widen the die (D-014). Most of all: gate on
 every limit you sign off on, and check a report's count against the report's own summary. Three
 problems passed every gate until someone read the reports.

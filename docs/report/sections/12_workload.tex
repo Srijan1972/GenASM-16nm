@@ -1,5 +1,6 @@
 % Section 12, Workload distribution. Each member writes their own paragraph (E3-2): what they did,
-% from the milestone files (docs/milestones/M0.md, M1.md, M3.md) and git log.
+% from the milestone files (docs/milestones/M0.md, M1.md, M3.md) and git log. Lixuan's and Haseeb's
+% paragraphs were drafted from their commits and tasks: each checks and edits their own.
 \section{Workload Distribution}
 \label{sec:workload}
 
@@ -12,8 +13,22 @@ pipe-cleaner, and the M1 datapath (\code{dc\_pe}, \code{dc\_array}, \code{dc\_ct
 \code{stream\_rx}, \code{stream\_tx}, \code{genasm\_top}). Wrote the timing constraints of both chips,
 reviewed the tests and flow changes, ran the fresh-clone sign-off run of M1, and wrote the M1 results
 summary, the M3 evaluation scripts (\code{make results}, the throughput model) and this report's
-architecture, milestone and throughput sections.
+architecture, milestone and throughput sections. On the last day also wrote the highest-frequency
+runs, the comparison with GenASM, the layout figure and plots, and drafts of the remaining
+sections, and edited the report.
 
-\paragraph{Lixuan Xu (verification lead).} \pending{L3-3: Lixuan}
+\paragraph{Lixuan Xu (verification lead).} Built the golden model's tooling: the dump tools on the
+GenASM C code, the dump format, the model tests, the edit-distance oracle and the M1 corner cases.
+Wrote the simulation and regression runners, the testbench package and the SPI host harness, the unit
+tests of the SRAM wrappers, synchronizers, FIFO, array, controller and streams, the array
+scoreboard, and the chip harness with the M0 and M1 chip tests and their fault injection. Brought up
+the equivalence (Conformal) and gate-level simulation flows and ran them on every signed-off netlist,
+including the activity files for power. In M3, wrote the workload test and its gate-level power, and
+built and ran the Edlib baseline with the filter-accuracy check.
 
-\paragraph{Abdulhaseeb Khan (physical design lead).} \pending{H3-4: Haseeb}
+\paragraph{Abdulhaseeb Khan (physical design lead).} Brought up the physical design flow on the
+N16 ADFP PDK: synthesis, place and route with the pad ring, bumps and PLL supplies, extraction, STA,
+dummy fill, DRC, antenna and LVS, and the power stage, with the flow notes. Ran the macro floorplan
+study and settled the M1 floorplan (D-014), signed off the M0 and M1 chips, and repaired the slew
+violations of the first M1 run. Submitted the layout to the course and made the LVS netlist pass
+the course's checker.

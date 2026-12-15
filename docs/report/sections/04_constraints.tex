@@ -1,10 +1,34 @@
-% Section 4, Design constraints: target and result (Haseeb, H3-2/H3-4). The proposal's section 3 as a
-% table. Sources: results/m1/summary.md, results/m3/chip_area.csv, chip_timing.csv, chip_power.csv,
-% fmax.csv, compare_genasm.csv.
+% Section 4, Design constraints: target and result (Haseeb, H3-4). Drafted for the team from the
+% proposal's section 3 and results/m1/summary.md, results/m3/chip_area.csv, chip_timing.csv,
+% fmax.csv, power_workloads.csv and compare_genasm.csv.
 \section{Design Constraints: Targets and Results}
 \label{sec:constraints}
-\pending{H3-4: Haseeb. Suggested table: constraint or target | proposal | result | met?
-Core area at most 2\mmsq{} (1.656\mmsq{} core box); clock at least 500\,MHz (1\,GHz, +44\,ps);
-power at most 312\,mW (34.87\,mW); bit-exact results (all M1 regressions; CIGAR not built);
-DRC, LVS, setup and hold at all corners (clean); targets: 1\,GHz (met), area and power below
-GenASM's node-scaled figures (H3-2), FOMs (section 9).}
+The proposal set hard constraints for one accelerator in TSMC 16\,nm and three optimization
+targets. Table~\ref{tab:constraints} gives each one against the signed-off chip.
+
+\begin{table}[tb]
+  \caption{The proposal's constraints and targets against the result.}
+  \label{tab:constraints}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}Xl@{}}
+    \toprule
+    Proposal & Result & Met \\
+    \midrule
+    Core area at most 2\mmsq{} & 1.656\mmsq{} core box; the accelerator itself takes 0.067\mmsq{} & yes \\
+    Clock at least 500\,MHz at the sign-off corner & 1\,GHz with +44\,ps of setup slack; STA closes
+      1.046\,GHz at the slow corner (Section~\ref{sec:fmax}) & yes \\
+    Power at most 312\,mW & 34.87\,mW of record, 35.1 to 35.4\,mW on the workloads & yes \\
+    Bit-exact with the GenASM software on every bitvector and CIGAR & every bitvector and result of
+      every test, for patterns of up to 64 bases; no CIGAR, since the traceback was not built & partly \\
+    DRC- and LVS-clean; setup and hold at all corners & 0 DRC and 0 antenna results, LVS correct;
+      setup and hold met in all eight views & yes \\
+    \midrule
+    Target: 1\,GHz clock & 1\,GHz, the frequency of record (D-015) & yes \\
+    Target: area and power below GenASM's, node-scaled & DC logic 0.78$\times$ GenASM's area; DC-SRAM
+      7.2$\times$; power 2.5 to 3.1$\times$ (Section~\ref{sec:vs-genasm}) & logic area only \\
+    Figures of merit: throughput per mm\textsuperscript{2} and per watt & 34.7\,M tasks/s per
+      mm\textsuperscript{2} of accelerator and 66\,M tasks per joule on \code{S70}
+      (Section~\ref{sec:throughput}) & reported \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

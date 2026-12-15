@@ -1,9 +1,50 @@
-% Section 7, Verification (Lixuan, L3-3). Sources: M1.md L1-1 to L1-7, results/m1/summary.md.
-% The golden model and its dumps; the edit_dp oracle and Edlib (L3-1); 12 unit and 11 chip tests,
-% 845 random tasks run four times, the corner cases; 31 injected faults, all caught; LEC 10,207
-% equivalent points in both comparisons; 8 of 8 gate-level runs with SDF and the reset-state
-% violations explained. What is not verified: CIGAR (no M2), patterns longer than 64 bases.
-% DRC, LVS and STA are in section 8 (Haseeb).
+% Section 7, Verification (Lixuan, L3-3). Drafted for the team from docs/milestones/M1.md L1-1 to L1-7,
+% results/m1/summary.md, results/m3/summary.md (L3-1, L3-2) and the M3 exit-item-3 run (fresh clone of
+% dfb379c, 2026-12-15: model-test PASS, unit 12 of 12, chip 12 of 12).
 \section{Verification}
 \label{sec:verification}
-\pending{L3-3: Lixuan}
+\paragraph{Golden model.} The GenASM C code~\cite{senolcali2020genasm} is a submodule of our
+repository. We wrote dump tools on top of it that write every bitvector $R[d]$ of every text base,
+the pattern masks and the result of each task in a documented format, keyed by window, text base and
+error level, never by cycle. \code{make model-test} checks the dump tools against the unmodified
+programs on up to 10{,}000 random pairs per mode, and against the worked examples of the paper's Figures 3
+and 6.
+
+\paragraph{Checking the model.} An edit-distance oracle written from the textbook dynamic program,
+sharing no code with GenASM, gives the same distance as the model on every FILTER pair: 6{,}400
+random pairs and 48 corner cases. For WINDOW tasks, the mode the aligner would use, the model
+differs from the oracle only when the text ends before the pattern, where GenASM's start value gives
+a larger distance, never a smaller one; this is documented. In M3, Edlib~\cite{sosic2017edlib} in
+SHW mode equals the model on all 20{,}573 FILTER pairs we have: the M1 regression, the corner cases
+and the evaluation workloads (\code{edlib.csv}).
+
+\paragraph{Unit and chip tests.} Xcelium testbenches compare the RTL with the dumps.
+\begin{itemize}
+\item \textbf{Unit} (12 tests), among them: the SRAM wrappers with the TSMC macro models and with behavioural
+  models, the synchronizers and the asynchronous FIFO, the array (every $R[d]$ and $\mathit{oldR}[d]$
+  of every PE for every text base, with 64 PEs and with 8 PEs in passes, on 119 tasks), the
+  controller with the DC-SRAM (628 results, with both SRAM models), and both stream blocks under five
+  clock ratios with stalls on both sides.
+\item \textbf{Chip} (12 tests): \code{genasm\_top} driven through its pads only, including the five
+  tests of the M0 chip. \code{m1\_dc\_regress} sends 845 random tasks four times: with the core on
+  the PLL and on the 25\,MHz bypass clock, each with and without stalls on both streams. Others cover
+  the corner cases and an SRAM read-back over SPI, rejected headers and lost framing, reset in the
+  middle of a load or a run, the loss of PLL lock, and, in M3, the three evaluation workloads
+  (1{,}010 tasks, \code{m1\_power}).
+\end{itemize}
+Every result is compared with the model's. Both suites pass from a fresh clone of the final
+repository in under five minutes. We injected 31 single faults into the PEs, the array, the
+controller, the stream parser and the stream reset; the tests caught all of them. No functional RTL
+bug was found in M1.
+
+\paragraph{Netlists.} Conformal proves the synthesized netlist equivalent to the RTL and the routed
+netlist equivalent to the synthesized one: 10{,}207 equivalent points each, with none non-equivalent,
+aborted or uncompared. Gate-level simulation with the SDF of the sign-off STA ran four chip tests at
+the slow and the fast corner, eight runs, all passing with no timing violation in operation. The
+only violations are in \code{m1\_reset}, all while the chip is held in reset: stopping the PLL leaves
+one short clock pulse. The evaluation workloads also passed at gate level, with 1{,}010 results equal
+to the model's, and that run recorded the activity for the power numbers (Section~\ref{sec:power}).
+
+\paragraph{Not verified.} No traceback or CIGAR output exists to verify. Patterns longer than
+64 bases are outside the chip (D-012). Shouji's 100- and 250-base data sets and the simulated
+long-read sets of the proposal need longer patterns, so we did not use them.

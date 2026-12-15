@@ -1,11 +1,12 @@
 % Use of generative AI (Srijan, S3-4). The same statement as the submission README, extended to M3.
-% Update the commit count from git log before the PDF is exported.
+% Commit count: git log --no-merges -i --grep='Co-Authored-By: Claude' --format=%h | wc -l on main after the
+% M3 merge (20 at dfb379c, plus the 5 commits of the M3 evaluation PR). Recount if the PR changes.
 \section*{Use of Generative AI}
 We used Claude (Anthropic) through Claude Code, with the models Claude Opus 5.5 and Claude Fable 5.2.
 Srijan Gupta and Lixuan Xu used it to help write and review RTL, timing constraints, physical-design
 and flow scripts, verification and model tools, the specification, the milestone documents and the
 results summaries, and to debug tool runs. In M3 it also helped write the evaluation scripts, the
-figure scripts and drafts of sections of this report. \pending{N} commits in our repository that were
+figure scripts and drafts of sections of this report. 25 commits in our repository that were
 written with it carry a \code{Co-Authored-By: Claude} line. We reviewed every change it proposed. Every
 result in this report comes from the EDA tools (Xcelium, Genus, Innovus, Conformal, Quantus, Tempus,
 Voltus, Calibre), from our RTL simulations, or from the measurements described in
