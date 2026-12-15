@@ -14,3 +14,4 @@ m1_corners         # the L1-1 corner cases; DC-SRAM readback over SPI
 m1_stream          # rejected headers, lost framing, backpressure, CTRL.hold, mixed lengths, stream clock rates
 m1_reset           # rst_n during a load, a DC run and traffic; the core-only reset when the PLL loses lock
 m1_pll             # a regression subset at 1 GHz, PLL mode only: the at-speed test for GLS
+m1_power           # the D-015 evaluation workloads S70, L80 and T16K at 1 GHz, PLL mode only (M3)

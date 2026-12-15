@@ -1,0 +1,6 @@
+# RTL simulation (make sim MS=m1 TEST=m1_power), lx2349 clone
+# m = 64 for every task; core clock 1 GHz, stream clock 100 MHz; host always ready
+workload,m,n,k,tasks,hits,misses,window_ns,ns_per_task,tasks_per_s,steady_ns_per_task,steady_tasks_per_s,dc_cycles,dc_cycles_per_task,utilization
+S70,64,70,6,500,396,104,215220.0,430.44,2323204,430.00,2325581,70500,141,0.3276
+L80,64,80,16,500,498,2,225240.0,450.48,2219854,450.00,2222222,75500,151,0.3352
+T16K,64,16384,6,10,9,1,428640.0,42864.00,23330,41210.00,24266,164550,16455,0.3839
