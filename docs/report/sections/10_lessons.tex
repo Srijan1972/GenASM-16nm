@@ -9,6 +9,10 @@ on the kind of token and enables 512 mask flip-flops. A register stage on that i
 back most of the margin. A control bit that enables a whole PE drives so many loads that place and
 route repairs it first; duplicating such registers in the RTL removes the problem at its source.
 Synthesis showed +286\,ps of slack, routing left +44\,ps, so RTL has to be judged on a placed netlist.
+The chip's power does not follow its work: it draws 35.1 to 35.4\,mW whether the array is busy 33
+or 38\,\% of the time, and 80\,\% of that is internal power (Section~\ref{sec:power}). No clock in
+the chip is gated (the routed netlist holds no clock-gating cell), so the idle array is clocked like
+the busy one. Gating it would let energy per task follow the work.
 
 \paragraph{Physical design.} The pads and their bumps set the die, not the logic: 31 signal pads
 already need the die the aligner would have used, and cells and macros fill 12\,\% of the core. An SRAM
