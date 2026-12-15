@@ -1,0 +1,47 @@
+% Section 6, Milestones as run (Srijan, S3-4). Sources: git tags (pc-v1, m0, m1-rtl-v1, m1),
+% docs/milestones/M0.md, M1.md, M3.md, D-015, the proposal's Fig. 3.
+\section{Milestones as Run}
+\label{sec:milestones}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/milestones}
+  \caption{Milestones in the proposal (top) and the dates they were reached (bottom). The dates come
+    from the tags in our repository.}
+  \label{fig:milestones}
+\end{figure}
+
+The proposal had three milestones, each ending in a layout that could be taped out: the filter
+(M1), the aligner (M2) and the final sign-off with evaluation (M3). Our execution plan put a
+pipe-cleaner chip, M0, in front of them. Figure~\ref{fig:milestones} compares the plan with what
+happened.
+
+\paragraph{M0, pipe-cleaner (signed off 2026-12-10).} An SPI slave, registers, one SRAM macro, the PLL
+and the clock mux in a pad ring, \code{pc\_top}. We wrote, before any GenASM RTL, every flow stage
+from synthesis to LVS and gate-level simulation, with its scripts and gates. M0 also proved the
+PDK's riskiest parts: the PLL and its supplies, the pad ring and bumps, the SRAM macro, and the
+Calibre decks. It took the first three weeks of the project. On the way it settled
+the decisions the later chips rely on: the SRAM macro map, the reset style, clocking and its
+constraints, the corners, and the macro floorplan.
+
+\paragraph{M1, filter (signed off 2026-12-14).} The GenASM-DC chip of Section~\ref{sec:architecture}.
+The RTL and constraints were tagged on 2026-12-11 (\code{m1-rtl-v1}) and never changed after that:
+every test passes on them and the flow closes with them. Sign-off took three more days. Reading the
+reports in full turned up three problems that every gate had passed: 812 pins over the library's
+slew limit, an endpoint check that read 2 of 683 pins, and the PLL output of \code{pc\_top} at its load
+limit. All three were fixed in the flow and made into gates. The layout we submit comes from one
+run from a fresh clone (Section~\ref{sec:physical}).
+
+\paragraph{M2, aligner (not started).} The traceback needs 192 more SRAM macros, three per PE,
+because the PDK has no SRAM compiler and its widest macro is 64 bits wide. It also needs a traceback
+engine whose read-decide-next-address loop must close at 1\,GHz. The M1 floorplan (D-014) showed that
+the macro arrangement planned for M2 does not fit the die that the pads already set, unless the
+power stripes are moved. M1 was signed off one day before the deadline, so M2 was not started. The
+fallback we set at the progress meeting applied: M1 is the chip we submit, and M3 evaluates it
+(D-015).
+
+\paragraph{M3, evaluation (2026-12-15).} Section~\ref{sec:evaluation}. It changes no RTL and no
+layout, so the submitted layout is the M1 layout.
+
+Two of our milestones, M0 and M1, ended in a tapeout-ready chip, each DRC-, antenna- and LVS-clean
+and meeting setup and hold at every corner.

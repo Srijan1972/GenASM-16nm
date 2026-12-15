@@ -1,0 +1,47 @@
+% GenASM-N16 final report (M3, E3-2). ACM small, as the proposal (course Guidelines.pdf):
+% acmart with the options acmsmall,screen,nonacm and no others.
+% Every number comes from results/m1/summary.md or results/m3/ (the file is named in a comment).
+% \pending{...} marks text that waits for a task of docs/milestones/M3.md; none may remain at 21:30.
+\documentclass[acmsmall,screen,nonacm]{acmart}
+
+\usepackage{tabularx}
+
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
+\newcommand{\mmsq}{\,mm\textsuperscript{2}}
+\newcommand{\um}{\,$\mu$m}
+\newcommand{\umsq}{\,$\mu$m\textsuperscript{2}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{Reproducing GenASM in TSMC 16\,nm: A 64-PE Bitvector Edit-Distance Filter Chip}
+
+\author{Srijan Gupta}
+\email{sg9109@nyu.edu}
+\author{Abdulhaseeb Khan}
+\email{ak13118@nyu.edu}
+\author{Lixuan Xu}
+\email{lx2349@nyu.edu}
+
+\input{sections/00_abstract}
+
+\maketitle
+
+\input{sections/01_introduction}
+\input{sections/02_approach}
+\input{sections/03_related}
+\input{sections/04_constraints}
+\input{sections/05_architecture}
+\input{sections/06_milestones}
+\input{sections/07_verification}
+\input{sections/08_physical}
+\input{sections/09_evaluation}
+\input{sections/10_lessons}
+\input{sections/11_tools}
+\input{sections/12_workload}
+\input{sections/13_ai}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
